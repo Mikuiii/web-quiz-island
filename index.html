@@ -36,6 +36,14 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:600px){.tabs{gap:0}.tabs button{min-width:33px;font-size:14px}.top{gap:4px}.examHead h2{font-size:21px}.resultActions .btn{font-size:14px;padding:8px;gap:4px;min-height:45px}.resultActions{gap:8px}.record{gap:8px}.record b{font-size:15px}.examList .menuItem{min-height:78px;gap:10px}.examList strong{font-size:16px}.examList .menuItem>svg:first-child{padding:9px;width:39px;height:39px}.examHistory{margin-top:22px}.meta .paperTitle{font-size:16px}.hero .examHeading{font-size:23px}.record small{font-size:12px}}
 @media(max-width:366px){.tabs button{font-size:13px;min-width:30px}.top .logo{font-size:16px;gap:3px}.top .logo svg{width:22px}.examList .menuItem{gap:7px}.resultActions .btn svg{display:none}.record small{font-size:11px}.hero .examHeading{font-size:20px}}
 @media(max-height:600px) and (max-width:600px){body:has(.examInfo) .hero{height:80px}body:has(.examInfo) main{padding-top:5px}.examInfo{margin-bottom:6px;font-size:13px}}
+.blankTools{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:12px 0 0;color:var(--teal);font-size:14px}
+.blankTools button{min-height:44px;gap:6px}.blankTools svg{width:17px}
+.hole{display:inline-block;min-width:3em;white-space:nowrap;color:var(--teal);margin:0 3px;letter-spacing:1px}
+.blankSource{margin:0 0 8px;color:var(--muted);font-size:14px}
+.original{font-size:15px;color:var(--secondary);margin:10px 0 0}.original summary{color:var(--teal);cursor:pointer;padding:7px 0}
+.original ol{padding-left:25px}.original li{margin-bottom:5px}
+.stem.cloze{line-height:1.7}.clozeForm input:focus{border-color:var(--primary)}
+@media(max-width:600px){.clozeForm .btn{min-height:46px}.blankTools{margin-top:6px}.stem.cloze{font-size:var(--size);font-weight:600;font-size:max(19px,var(--size))}}
 </style>
 <header class="wrap top row"><button class="logo" data-act="practice"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12 20 3l18 9-18 9Z" fill="currentColor"/><path d="M8 19v8q12 10 24 0v-8M37 13v12"/><path d="M14 12l4 3 8-6" stroke="white"/></svg>刷题岛</button><nav id="tabs" class="tabs"></nav><div id="tools" class="tools row"></div></header>
 <section class="hero"><div class="wrap" id="hero"></div></section>
@@ -326,7 +334,7 @@ const btn=(act,content,cls='',attr='')=>`<button data-act="${act}" class="${cls}
 const tool=(act,name,label,cls='')=>btn(act,icon(name),'icon tip '+cls,`aria-label="${label}"`);
 const gap='<span class="spacer"></span>', divider='<i class="sep"></i>',down=icon('ChevronDown','tiny');
 const tabs={practice:['PencilLine','练习'],exam:['ClipboardCheck','考试'],bank:['LibraryBig','题库'],errors:['NotebookPen','错题'],stars:['Star','收藏']};
-const modes={seq:['ListOrdered','顺序练习','按原卷题号作答'],random:['Shuffle','随机练习','随机排列题目'],read:['BookOpen','背题模式','直接查看答案和解析'],custom:['ListChecks','专项练习']};
+const modes={seq:['ListOrdered','顺序练习','按原卷题号作答'],random:['Shuffle','随机练习','随机排列题目'],cloze:['PencilLine','随机填空','单选题变填空，每轮换问法'],read:['BookOpen','背题模式','直接查看答案和解析'],custom:['ListChecks','专项练习']};
 const papers=['全部试卷','测试一','测试二'], types=['全部题型','单选题','判断题','填空题'];
 const all=bank.map((_,i)=>i), key='quiz-island:web:v1';
 let state={paper:1,mode:'seq',sessions:{},star:{},wrong:{},dark:false,large:false,auto:false,exams:{},history:[],resume:null},storage=true;
@@ -349,12 +357,225 @@ window.addEventListener('storage',e=>{if(e.key===key&&e.newValue!==savedRaw){sta
 function shuffle(list){for(let i=list.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list}
 function create(ids,title){return {ids,title,pos:0,answers:{},drafts:{},seconds:0}}
 const paperIds=p=>all.filter(i=>!p||bank[i].p===p);
+// Each marked term is a separate prompt. The first spelling is the displayed answer.
+const clozeText={
+ "1-1":"【HTML】的中文全称是【超文本标记语言|超文本标识语言】。｜HTML 全称是 HyperText 【Markup】 Language。",
+ "1-2":"HTML 网页通常由【浏览器|网页浏览器|Web浏览器】解析并显示。｜Chrome、Safari 和 Edge 都是用来浏览网页的【浏览器|网页浏览器|Web浏览器】。",
+ "1-3":"【<ul>】表示无序列表，不属于 HTML 文档的基本骨架。｜<ul> 用于创建【无序列表|无序】。",
+ "1-4":"网页在浏览器标签页上显示的标题写在【<title>】中。｜<title> 位于文档的【<head>】中。",
+ "1-5":"把“文字”放进段落，补全结束标签。\n<p>文字【</p>】｜补全段落的开始标签。\n【<p>】文字</p>",
+ "1-6":"HTML 文档的根元素是【<html>】。｜<html> 是整个文档的【根|根级】元素。",
+ "1-7":"大多数 HTML 元素都有开始标签和【结束标签|闭合标签|关闭标签|尾标签】。｜开始标签和结束标签通常【成对|配对】出现。",
+ "1-8":"HTML 页面的可见主体内容写在【<body>】内。｜<body> 表示页面的【主体|正文|主体部分|主体内容】。",
+ "1-9":"常用的四字母网页文件扩展名是【.html|html】。｜把 .html 缩写成三个字母，扩展名就是【.htm|htm】。",
+ "1-10":"HTML 标签写错时，浏览器通常尝试自动【纠错|修复|容错|更正|纠正|修正】并继续渲染。｜遇到不规范的 HTML 仍尽量渲染，这种能力叫【容错|容错性|容错能力】。",
+ "1-11":"声明网页编码的 <meta> 标签通常写在【<head>】中。｜在 head 内指定网页编码，补全标签。<【meta|<meta>】 charset=\"UTF-8\">",
+ "1-12":"网页常用的 Unicode 编码是【UTF-8|UTF8】。｜指定 UTF-8 编码时，补全属性名。<meta 【charset】=\"UTF-8\">",
+ "1-13":"通用的块级分组容器是【<div>】，对应的行内容器是 span。｜默认样式下，div 属于【块级|块|块级元素|block】元素。",
+ "1-14":"网页三大基础技术中，【HTML】负责结构，【CSS】负责样式，【JavaScript|JS】负责行为。",
+ "1-15":"HTML 属性通常写在元素的【开始标签|起始标签|开标签|开始标记|起始标记】内。｜补全指向 page.html 的链接属性名。\n<a 【href】=\"page.html\">下一页</a>",
+ "1-16":"描述网页结构时，HTML 使用尖括号包围的【标签|标记】。｜HTML 通过标签描述网页的【结构|内容结构|文档结构|页面结构】。",
+ "1-17":"旧版 HTML 中，<body> 设置背景色的属性名是【bgcolor】。｜旧写法 <body bgcolor=\"red\"> 把页面背景设成【红色|红|red】。",
+ "1-18":"HTML 标签名写在一对【尖括号|尖角括号|<>|尖括弧】中。｜结束标签中，< 与标签名之间的符号是【/|斜杠|正斜杠】。",
+ "1-19":"一份普通 HTML 文档通常包含【1|一|一个|1个】个 title 元素。｜浏览器标签页标题通常由唯一的【<title>】元素提供。",
+ "1-20":"段落用【<p>】标记，这类可见内容写在【<body>】里。",
+ "1-21":"用来包裹一小段行内文字的通用容器是【<span>】。｜默认样式下，span 属于【行内|行内元素|内联|内联元素|inline】元素。",
+ "1-22":"HTML 中用于唯一标识一个元素的属性是【id】。｜选中 id=\"nav\" 的元素，CSS 选择器写作【#nav】。",
+ "1-23":"HTML5 中表示文档内一个主题分区的标签是【<section>】。｜section 表示有主题的分区，属于 HTML5 的【语义化|语义】标签。",
+ "1-24":"旧版 HTML 中的滚动字幕标签是【<marquee>】。｜<marquee> 曾用来让文字自动【滚动|滚动显示|移动】。",
+ "1-25":"表示页面页眉的语义化标签是【<header>】。｜<header> 表示【页眉|头部|页面头部|区块头部】，与文档头 head 不同。",
+ "1-26":"页面主体的开始标签是【<body>】。｜补全网页主体的结束标签。<body>欢迎访问【</body>】",
+ "1-27":"HTML5 根元素的标签名是【<html>】。｜文档以 <html> 打开，配对的结束标签是【</html>】。",
+ "1-28":"p、br 和 img 中，可以包含段落文字的元素是【<p>】。｜显式闭合段落时应写的结束标签是【</p>】。",
+ "1-29":"标识文档主要内容区域的语义化标签是【<main>】。｜在 <main> 与【</main>】之间放置页面主要内容。",
+ "1-30":"在同一段文字中强制换行，用空元素【<br>|<br/>】。｜<br> 标签用来在文本中插入【换行|换行符|换行标记|折行】。",
+ "1-31":"显示主题分隔线的 HTML 标签是【<hr>|<hr/>】。｜浏览器默认把 <hr> 显示为一条【水平线|水平分隔线|横线|水平横线|分隔线】。",
+ "1-32":"<title> 的父元素通常是【<head>】。｜在 <head> 里定义标签页标题，用【<title>】。",
+ "1-33":"HTML 注释以【\u003c!--】开始，以【-->】结束。",
+ "1-34":"设置整页语言时，一般在【<html>】元素上使用【lang】属性。",
+ "1-35":"<p> 标签表示一个【段落|段|文本段落】。｜写出 paragraph 对应的 HTML 标签【<p>】。",
+ "1-36":"h1 至 h6 中，默认字号最大的标签是【<h1>】，最小的是【<h6>】。",
+ "1-37":"HTML5 中，一篇完整且可独立发布的文章适合用【<article>】标记。｜补全独立文章的结束标签。<article>博客正文【</article>】",
+ "1-38":"与正文相关的侧边栏适合用【<aside>】标记。｜表示附属内容的 aside 元素以【</aside>】结束。",
+ "1-39":"一张图片和它的图注可以一起放在【<figure>】中，其中图注用【<figcaption>】标记。",
+ "1-40":"HTML5 文档类型声明写作【<!DOCTYPE html>|!DOCTYPE html】。｜补全 HTML5 的文档类型声明。<!【DOCTYPE|!DOCTYPE】 html>",
+ "1-41":"页面页脚通常用【<footer>】表示。｜footer 是页面的【页脚|底部|底部区域|页尾】，写在 body 内。",
+ "1-42":"表示页面最高级标题的标签是【<h1>】。｜从 h1 到 h6，HTML 标题共有【6|六】个级别。",
+ "1-43":"补全正确的嵌套顺序。<div><span>文本【</span>】</div>｜补全外层结束标签。<div><span>文本</span>【</div>】",
+ "1-44":"【CSS】的中文名称是【层叠样式表|级联样式表】。｜CSS 全称是 Cascading Style 【Sheets】。",
+ "1-45":"通过 HTML 元素的【style】属性直接写的样式称为【行内样式|内联样式|行内式|内联式】。",
+ "1-46":"内部样式表通常写在【<head>】里的【<style>】元素中。",
+ "1-47":"CSS 规则中，花括号前用于匹配元素的是【选择器|selector】，花括号部分称为【声明块|声明区|声明部分】。",
+ "1-48":"设置文字颜色的 CSS 属性是【color】。｜使用英文颜色名让文字变红。color: 【red】;",
+ "1-49":"设置文字大小的 CSS 属性是【font-size】。｜将字号设为 18 像素。font-size: 【18px】;",
+ "1-50":"纯红色的六位十六进制 CSS 色值是【#ff0000|ff0000】。｜将 #ff0000 缩写成三位十六进制色值，结果是【#f00|f00】。",
+ "1-51":"只设置背景颜色的 CSS 专用属性是【background-color】。｜用英文颜色名把背景设成白色。background-color: 【white】;",
+ "1-52":"HTML 中 class=\"box\" 对应的类选择器是【.box|.box{}】。｜CSS 类选择器用符号【.|点号|英文句点】开头。",
+ "1-53":"鼠标悬停时生效的伪类是【:hover|hover】。｜补全鼠标悬停时链接变色的规则。a:【hover|:hover】 { color: red; }",
+ "1-54":"普通作者样式中，行内样式、ID 选择器与类选择器里，优先级最高的是【行内样式|内联样式|行内|内联|style】。｜要让样式直接写在 HTML 元素上，应使用【style】属性。",
+ "1-55":"指定字体族的 CSS 属性是【font-family】。｜在 font-family: Arial, sans-serif 中，首选字体是【Arial】。",
+ "1-56":"要让文字水平居中，CSS 声明为【text-align】: 【center】。",
+ "1-57":"CSS 块注释以【/*】开始，以【*/】结束。",
+ "1-58":"在 CSS3 之前就可用来设置文字前景色的属性是【color】。｜用英文颜色名将文字设成蓝色。color: 【blue】;",
+ "1-59":"设置首行缩进为两倍当前字号，补全声明。 【text-indent】: 【2em】;",
+ "1-60":"CSS 中控制边框圆角的属性是【border-radius】。｜要让正方形变成圆形，可将 border-radius 设为【50%】（填最小百分比）。",
+ "1-61":"调整字符之间距离的 CSS 属性是【letter-spacing】。｜把字符间距增加 3 像素。letter-spacing: 【3px】;",
+ "1-62":"选中所有列表项的最简标签选择器是【li|<li>】。｜要让所有 li 的文字变红，补全属性名。li { 【color】: red; }",
+ "1-63":"隐藏元素且不保留布局空间，应设置 display: 【none】。｜隐藏元素但保留原来的空间，应设置 visibility: 【hidden】。",
+ "1-64":"CSS 设置背景图片的专用属性是【background-image】。｜引入背景图时，补全函数名。background-image: 【url|url()】(\"bg.png\");",
+ "1-65":"用英文关键字让文本变粗。\n【font-weight】: 【bold】;",
+ "1-66":"CSS 盒模型包含内容、内边距、【边框|border】和外边距。｜盒模型中，边框对应的英文属性名是【border】。",
+ "1-67":"内容区与边框之间的空白称为【内边距|内填充|填充|padding】。｜调节内容区与边框的距离，用 CSS 属性【padding】。",
+ "1-68":"边框外侧的空白叫【外边距|外间距|margin】。｜调节盒子外部间距的 CSS 属性是【margin】。",
+ "1-69":"让四周内边距都是 20 像素，最简声明是【padding】: 【20px】。",
+ "1-70":"padding: 10px 20px 中，上下内边距各为【10|10px】px，左右各为【20|20px】px。",
+ "1-71":"实线边框对应的 border-style 值是【solid】。｜border-style: solid 会显示【实线|实线边框】。",
+ "1-72":"border: 1px solid red 中，1px 表示边框的【宽度|厚度|粗细|边框宽度|border-width】。｜在 border: 1px solid red 中，表示线型的值是【solid】。",
+ "1-73":"四值 padding 简写按上、【右|右侧|right】、下、【左|左侧|left】的顺序排列。｜四值 padding 简写从上边开始，按【顺时针|顺时针方向】排列。",
+ "1-74":"让 width 包含内边距和边框，应设【box-sizing】: 【border-box】。",
+ "1-75":"用关键字取消边框，补全声明。border: 【none】;｜用数字取消边框，补全简写。border: 【0|0px】;",
+ "1-76":"普通流中相邻的垂直外边距可能发生【合并|折叠|塌陷|重叠|外边距合并|外边距折叠】。｜相邻块的 margin-bottom 和 margin-top 可能合并，它们属于【外边距|margin】。",
+ "1-77":"内边距的英文属性名是【padding】。｜只设置顶部内边距的 CSS 属性是【padding-top】。",
+ "1-78":"外边距的英文属性名是【margin】。｜只设置左外边距的 CSS 属性是【margin-left】。",
+ "1-79":"将元素划分为内容、内边距、边框和外边距的模型称为【盒模型|盒子模型|CSS盒模型|CSS盒子模型|box model】。｜经典 CSS 盒模型由【4|四】个部分组成。",
+ "1-80":"padding 的值不能是【负数|负值|负的|负】。｜在 margin 和 padding 中，允许使用负值的是【margin|外边距】。",
+ "1-81":"CSS 的 margin 属性初始值为【0|0px|零】。｜要将四周外边距清零，最简写法是【margin】: 0;",
+ "1-82":"CSS 点状边框对应的 border-style 值是【dotted】。｜border-style: dotted 表示【点状线|点线|点状|点状边框|点状虚线|点虚线】。",
+ "1-83":"让 width 只表示内容区宽度，box-sizing 应设为【content-box】。｜在 content-box 模式下，width 对应【内容区|内容|content|内容区域】的宽度。",
+ "1-84":"要指定边框的线型，使用的 CSS 属性是【border-style】。｜border-style 的初始值是【none】，因此默认不显示边框。",
+ "2-1":"创建不强调先后顺序的列表，用标签【<ul>】。｜ul 是【unordered】 list 的缩写。",
+ "2-2":"创建自动编号的有序列表，用标签【<ol>】。｜ol 是【ordered】 list 的缩写。",
+ "2-3":"在 ul 或 ol 里，每个列表项都用【<li>】标记。｜补全列表项的结束标签。<li>主页【</li>】",
+ "2-4":"包裹一组术语和描述的外层元素是【<dl>】。｜在 dl 中，术语用 dt，术语的描述用【<dd>】。",
+ "2-5":"在定义列表中，术语使用【<dt>】，解释使用【<dd>】。",
+ "2-6":"用 list-style 简写取消列表标记，属性值为【none】。｜用一个简写属性去掉列表标记。ul { 【list-style】: none; }",
+ "2-7":"最外层无序列表默认用【实心圆点|实心圆|实心点|黑点|圆点|disc】作为标记。｜实心圆点对应的 CSS 值是 list-style-type: 【disc】。",
+ "2-8":"HTML 中创建可点击的超链接，用元素【<a>】。｜补全链接的结束标签。<a href=\"/\">首页【</a>】",
+ "2-9":"超链接目标地址写在 a 标签的【href】属性中。｜补全超链接的开始标签名。\n<【a|<a>】 href=\"/help\">",
+ "2-10":"让链接在新标签页或窗口中打开，补全属性。 【target】=\"【_blank】\"",
+ "2-11":"images/pic.jpg 没有协议和域名，它是【相对路径|相对地址|相对URL】。｜要引用当前目录下 images 文件夹内的 pic.jpg，相对路径可写作【images/pic.jpg|./images/pic.jpg】。",
+ "2-12":"https://example.com/page 是【绝对路径|绝对地址|绝对URL|完整URL】。｜带有协议和域名的完整 URL 属于【绝对|绝对路径|绝对地址】路径。",
+ "2-13":"跳到页面内的指定 id，链接地址要以符号【#|井号】开头。｜跳到 id=\"intro\" 的位置，补全链接。href=\"【#intro】\"",
+ "2-14":"设置已访问链接样式的伪类是【:visited|visited】。｜已访问链接变紫色，补全规则。a:【visited|:visited】 { color: purple; }",
+ "2-15":"鼠标按住链接时匹配的伪类是【:active|active】。｜补全链接按下时的规则。a:【active|:active】 { color: red; }",
+ "2-16":"邮件链接的协议前缀是【mailto:|mailto】。｜补全邮件链接的目标属性名。<a 【href】=\"mailto:a@x.com\">邮件</a>",
+ "2-17":"嵌套列表中，子列表应放在父列表的某个【<li>】元素内。｜补全外层列表项的结束标签。<ul><li>A<ul><li>B</li></ul>【</li>】</ul>",
+ "2-18":"跳到同页 id=\"top\" 的元素，链接应写为 href=\"【#top】\"。｜链接 href=\"#top\" 对应的目标元素应设 id=\"【top】\"。",
+ "2-19":"指定页面中相对链接基准地址的元素是【<base>|<base/>】。｜在 base 标签上，基准地址写在【href】属性中。",
+ "2-20":"除了完整网址，href 还可以写相对于当前目录的【相对路径|相对地址|相对URL】。｜在页面内跳转的链接通常称为【锚点|锚|书签|页内锚点】链接。",
+ "2-21":"要按 A、B、C 编号，应写 <ol type=\"【A】\">。｜<ol type=\"A\"> 中，第三项的默认字母标记是【C|C.】。",
+ "2-22":"HTML 中，整个表格的外层元素是【<table>】。｜补全表格的结束标签。<table><tr><td>1</td></tr>【</table>】",
+ "2-23":"表格中的一行用【<tr>】表示。｜tr 是 table 【row】 的缩写。",
+ "2-24":"普通数据单元格使用标签【<td>】。｜td 是 table 【data】 的缩写。",
+ "2-25":"表格标题使用标签【<caption>】。｜caption 定义的标题属于【<table>】元素。",
+ "2-26":"单元格横向占两列，补全属性名。<td 【colspan】=\"2\">｜要让单元格占三列，属性应设为 colspan=\"【3|三】\"。",
+ "2-27":"单元格纵向占两行，补全属性名。<td 【rowspan】=\"2\">｜要让单元格占四行，属性应设为 rowspan=\"【4|四】\"。",
+ "2-28":"通常默认加粗、居中的表头单元格用标签【<th>】。｜浏览器一般将 th 中的文字加粗并水平【居中|居中对齐|center】显示。",
+ "2-29":"用于包裹表单控件的元素是【<form>】。｜补全表单结束标签。<form><input type=\"text\">【</form>】",
+ "2-30":"创建单行普通文本输入框，补全 type。<input type=\"【text】\">｜单行文本框使用的元素名是【input|<input>】。",
+ "2-31":"密码输入框的 type 值是【password】。｜要隐藏输入的密码字符，补全属性名。<input 【type】=\"password\">",
+ "2-32":"同一表单内，一组互斥的 radio 按钮应设置相同的【name】属性。｜同一个 name 下要实现单选，input 的 type 应设为【radio】。",
+ "2-33":"创建复选框时，input 的 type 值是【checkbox】。｜<input type=\"checkbox\"> 表示一个【复选框|多选框|复选按钮】。",
+ "2-34":"支持多行文字输入的 HTML 元素是【<textarea>】。｜补全多行文本域。<textarea>留言【</textarea>】",
+ "2-35":"下拉列表用【<select>】包裹，每个选项用【<option>】定义。",
+ "2-36":"创建提交按钮时，应设 <input type=\"【submit】\">。｜<input type=\"submit\"> 的默认行为是【提交|提交表单】表单。",
+ "2-37":"让表单恢复初始值的按钮类型是【reset】。｜reset 按钮使控件恢复到【初始值|默认值|初始状态|默认状态|原始值】。",
+ "2-38":"设定表单提交的目标地址，用 form 元素的【action】属性。｜在 <form action=\"/save\"> 中，接收数据的目标路径是【/save】。",
+ "2-39":"在输入框为空时显示提示文字的 HTML 属性是【placeholder】。｜补全提示用户输入昵称的属性名。\n<input type=\"text\" 【placeholder】=\"昵称\">",
+ "2-40":"HTML 中 input 是一个【空|空元素|void|单标签|自闭合】元素，不需要结束标签。｜补全创建普通文本框的空元素名。<【input|<input>】 type=\"text\">",
+ "2-41":"选择本地文件时，使用 <input type=\"【file】\">。｜<input type=\"file\"> 让用户选择本地【文件|文件或图片】。",
+ "2-42":"用于设置元素定位方式的 CSS 属性为【position】。｜未设置定位方式时，position 的初始值为【static】。",
+ "2-43":"相对自身原来位置偏移，需要设置【position】: 【relative】。",
+ "2-44":"要让元素绝对定位，应写【position】: 【absolute】。",
+ "2-45":"通常要让导航栏相对视口固定，可设置【position】: 【fixed】。",
+ "2-46":"控制元素向左或向右浮动的属性是【float】。｜定位的四个方向偏移属性是 top、right、bottom 和【left】。",
+ "2-47":"绝对定位元素距包含块顶部 20 像素，补全声明。 【top】: 【20px】;",
+ "2-48":"通常，绝对定位会参考距离自身【最近|最接近】的已定位祖先元素。｜祖先元素已设 position: relative，子元素要相对它绝对定位，应设 position: 【absolute】。",
+ "2-49":"常见的“子绝父相”布局中，父元素设 position: 【relative】，子元素设 position: 【absolute】。",
+ "2-50":"控制定位元素堆叠层级的 CSS 属性为【z-index】。｜同一层叠上下文中，z-index 分别为 1 和 5 的两个定位元素，值为【5】的在上方。",
+ "2-51":"元素设置 float: left 后会脱离【标准流|常规流|普通流|文档流|正常流|正常文档流|标准文档流】。｜让文字环绕左浮动的图片，补全声明。img { 【float】: left; }",
+ "2-52":"清除两侧浮动，补全声明。clear: 【both】;｜用伪元素处理浮动导致的高度塌陷。::after { content: \"\"; display: block; 【clear】: both; }",
+ "2-53":"绝对定位元素紧贴包含块底边，补全声明。 【bottom】: 0;｜绝对定位元素的 bottom: 0 表示底部偏移量是【0|0px|零】像素。",
+ "2-54":"absolute 和 fixed 定位都会脱离【标准流|常规流|普通流|文档流|正常流|标准文档流|正常文档流】。｜在 absolute 和 fixed 中，通常相对浏览器视口定位的是【fixed|position:fixed】。",
+ "2-55":"要让三列都向左浮动排列，应设 float: 【left】。｜用行内块实现多列并排，应设置 display: 【inline-block】。",
+ "2-56":"元素向右浮动时应写【float】: 【right】。",
+ "2-57":"普通非 Flex、非 Grid 元素要用 z-index 控制层级，position 不能是默认值【static】。｜为相对定位的普通元素指定堆叠层级，用属性【z-index】。",
+ "2-58":"图片靠左浮动、文字环绕，用【float】: left。｜要把角标绝对定位在已定位的父容器内，应设置 position: 【absolute】。",
+ "2-59":"JavaScript 是一种可在浏览器中执行的【脚本|脚本语言|scripting】语言。｜网页中通常用来响应点击等交互的脚本语言是【JavaScript|JS】。",
+ "2-60":"在 HTML 页面中嵌入 JavaScript，用【\u003cscript>】标签。｜引入外部脚本时，补全属性名。\u003cscript 【src】=\"app.js\">",
+ "2-61":"弹出仅带确认按钮的提示框，调用【alert|alert()|window.alert|window.alert()】(\"提示\")。｜调用 window 对象的提示框方法。window.【alert|alert()】(\"完成\")",
+ "2-62":"补全控制台输出语句。\n【console.log|console.log()|window.console.log|window.console.log()】(\"完成\");｜补全常规日志输出方法名。\nconsole.【log|log()】(\"hello\");",
+ "2-63":"为元素赋值并解析内部 HTML 标记，使用属性【innerHTML】。｜只替换纯文本、不解析 HTML，补全属性。element.【textContent|innerText】 = \"你好\"",
+ "2-64":"typeof 42 返回的字符串是 \"【number】\"。｜typeof \"hello\" 返回的字符串是 \"【string】\"。｜typeof true 返回的字符串是 \"【boolean】\"。",
+ "2-65":"普通 JavaScript 字符串可以用单引号或【双引号|\"】包裹。｜使用模板字符串时，文本两侧要写【反引号|反单引号|`】。",
+ "2-66":"检测值的类型，使用运算符【typeof】。｜typeof \"42\" 的结果为 \"【string】\"。",
+ "2-67":"允许类型转换的相等比较运算符是【==】，严格相等比较运算符是【===】。",
+ "2-68":"JavaScript 中，最基本的条件分支语句以【if】开头。｜if 的条件不成立时，可以使用【else】分支处理其他情况。",
+ "2-69":"下面代码执行后，num 等于【7】。\nvar num = 5; num = num + 2;｜把 5 增加到 7，补全代码。\nvar num = 5; num = num + 【2】;",
+ "2-70":"for 和 while 都属于【循环|迭代|循环语句】语句。｜除 for 外，先判断条件再执行循环体的另一种基本循环语句是【while】。",
+ "2-71":"声明不能重新赋值的常量，使用关键字【const】。｜补全常量声明，使变量名不能重新绑定。\n【const】 PI = 3.14;",
+ "2-72":"用属性绑定按钮的点击事件，补全代码。\nbtn.【onclick】 = function() {};｜给点击事件赋一个匿名函数。\nbtn.onclick = 【function】() {};",
+ "2-73":"浏览器中表示当前窗口的全局对象是【window】。｜要访问当前窗口的文档对象，补全属性名。window.【document】",
+ "2-74":"等待页面及其资源全部加载完成，补全代码。\nwindow.【onload】 = function() {};｜用事件监听器在页面加载完成时调用 init。\nwindow.addEventListener(\"【load】\", init);",
+ "2-75":"使用传统函数声明时，开头的关键字是【function】。｜补全函数定义。\n【function】 add(a, b) { return a + b; }",
+ "2-76":"下面语句会输出【1】。\nconsole.log(10 % 3);｜用取余运算符补全表达式，使其值为 1。\n10 【%】 3",
+};
+function compileBlanks(text){
+ if(!text)return [];
+ return text.split('｜').flatMap(sentence=>{
+  const slots=[...sentence.matchAll(/【([^】]+)】/g)];
+  return slots.map(slot=>{
+   const choices=slot[1].split('|');
+   const stem=sentence.replace(/【([^】]+)】/g,(_,words,offset)=>offset===slot.index?'______':words.split('|')[0]);
+   return {q:stem,a:choices[0],accept:choices,o:[],t:'填空题'};
+  });
+ });
+}
+const blanks=bank.map(x=>compileBlanks(clozeText[x.p+'-'+x.n]));
+const clozeIds=p=>paperIds(p).filter(i=>blanks[i].length);
+function chooseBlank(i,previous){
+ const options=blanks[i].map((_,k)=>k).filter(k=>k!==previous);
+ return options[Math.floor(Math.random()*options.length)];
+}
+function newClozeRound(p,previous){
+ const ids=shuffle(clozeIds(p));
+ if(previous?.ids[0]===ids[0])ids.push(ids.shift());
+ const next=create(ids);
+ next.variants=Object.fromEntries(ids.map(i=>[i,chooseBlank(i,previous?.variants[i])]));
+ return next;
+}
+function currentQuestion(i){
+ const variant=blanks[i][session.variants?.[i]];
+ return variant?{...bank[i],...variant}:bank[i];
+}
+function acceptsBlank(i,variant,value){
+ const {a,accept}=blanks[i][variant];
+ const item=bank[i],caseSensitive=item.p===2&&(item.n===21||item.n>=61||[11,13,18].includes(item.n))||a==='.box'||a==='#nav';
+ const normalize=s=>{
+  let t=s.normalize('NFKC').trim().replace(/\s+/g,' ');
+  if(!caseSensitive)t=t.toLowerCase();
+  if(/^<[a-z][a-z0-9]*>$/i.test(a))t=t.replace(/^<([a-z][a-z0-9]*)\s*\/?>$/i,'$1');
+  if(/^<\/\w+>$/.test(a))t=t.replace(/^<\/(\w+)>$/,'/$1');
+  if(a==='.box')t=t.replace(/\s*\{\s*\}$/,'');
+  t=t.replace(/\s*\(\s*\);?$/,'()');
+  return t;
+ };
+ const typed=normalize(value);
+ return accept.some(answer=>normalize(answer)===typed);
+}
+function swapBlank(){
+ session.variants[id]=chooseBlank(id,session.variants[id]);
+ delete session.drafts[id];go(session.pos);
+}
 function activate(reset=false){
  const k=state.mode==='custom'?'custom':state.paper+state.mode;
- if(!state.sessions[k]||reset){let ids=paperIds(state.paper);state.sessions[k]=create(state.mode==='random'?shuffle(ids):ids)}
+ if(!state.sessions[k]||reset){
+  const ids=paperIds(state.paper);
+  state.sessions[k]=state.mode==='cloze'?newClozeRound(state.paper,state.sessions[k]):create(state.mode==='random'?shuffle(ids):ids);
+ }
  session=state.sessions[k];pause=false;go(session.pos);
 }
-function go(pos){clearTimeout(autoTimer);sheet.close();revealed=false;page='practice';state.resume=null;session.pos=pos;id=session.ids[pos];q=bank[id];save();render();window.scrollTo(0,0)}
+function go(pos){clearTimeout(autoTimer);sheet.close();revealed=false;page='practice';state.resume=null;session.pos=pos;id=session.ids[pos];q=currentQuestion(id);save();render();window.scrollTo(0,0)}
 function format(s){return [s>=3600?Math.floor(s/3600):null,Math.floor(s/60)%60,s%60].filter(x=>x!=null).map(x=>String(x).padStart(2,'0')).join(':')}
 setInterval(()=>{
  if(document.hidden||stale)return;
@@ -388,7 +609,11 @@ function correct(i,value){
  function norm(s){s=s.normalize('NFKC').trim();if(i+1<258)s=s.toLowerCase();if(i+1===257||i+1===252)s=s.replace(/\s+(?=[:/])|:\s+/g,m=>m.startsWith(':')?':':'');return s}
  return [item.a,...(aliases[i+1]||[])].some(a=>norm(value)===norm(a));
 }
-function verdict(i){return session.answers[i]==null?'':correct(i,session.answers[i])?'right':'wrong'}
+function verdict(i){
+ const value=session.answers[i],variant=session.variants?.[i];
+ if(value==null)return '';
+ return (variant==null?correct(i,value):acceptsBlank(i,variant,value))?'right':'wrong';
+}
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
  const selected=answers[id],star=!!state.star[id],last=pos===ids.length-1;
@@ -399,7 +624,9 @@ function draw(){
  const center=reading?btn('mode',icon('BookOpen')+'背题模式','btn reveal'):show?btn('retry',icon('RotateCcw')+'重新作答','btn reveal'):btn('reveal',icon('Eye')+'查看答案','btn reveal');
  app.innerHTML=`${session.record?btn('detail:'+session.record,icon('ArrowLeft','tiny')+'返回本场考试','return'):''}<div class="meta row"><span class="tag">${q.t}</span><span class="index"><b>${pos+1}</b> / ${ids.length}</span>${gap}${btn('star',icon('Star')+(star?'已收藏':'收藏'),star?'saved':'',`aria-pressed="${star}"`)}${divider}${btn('card',icon('LayoutGrid')+'答题卡')}</div>
  <div class="track"><i style="width:${100*(pos+1)/ids.length}%"></i></div>
- <h2 class="stem">${esc(q.q)}</h2><div class="answers">${body}</div>
+ ${q.accept?`<div class="blankSource">${papers[q.p]} · 单选改编 · 第 ${q.n} 题</div>`:''}
+ <h2 class="stem${q.accept?' cloze':''}">${q.accept?esc(q.q).replace('______','<span class="hole">______</span>'):esc(q.q)}</h2><div class="answers${q.accept?' clozeForm':''}">${body}</div>
+ ${q.accept&&state.mode==='cloze'?`<div class="blankTools">${!answered?btn('swapBlank',icon('RefreshCw')+'换个问法'):''}${gap}${btn('newRound',icon('Shuffle')+'换一轮')}</div>`:''}
  ${show?analysis(answered):''}
  <div class="actionbar">${btn('prev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')}${center}${btn('next',last?'查看总结':('下一题'+icon('ChevronRight')),'btn primary')}</div>`;
 }
@@ -407,13 +634,17 @@ function analysis(answered){
  const right=verdict(id)==='right',title=!answered?'答案解析':right?'回答正确':'回答错误';
  const answer=q.o.length?`${q.a}. ${q.o[letters.indexOf(q.a)]}`:q.a;
  const from=q.p===1?'原卷答案与解析':'参考答案与补充解析';
- return `<section class="analysis" aria-live="polite"><div class="row"><h3 class="${answered&&!right?'negative':'positive'}">${icon(!answered?'Lightbulb':right?'CircleCheck':'CircleX')}${title}</h3>${gap}<b>正确答案：${esc(answer)}</b></div><p>${esc(q.e)}</p><small>${papers[q.p]} · 第 ${q.n} 题 · ${from}</small></section>`;
+ const source=bank[id];
+ const details=q.accept?`<p>${esc(q.q).replace('______',()=>`<b class="positive">${esc(answer)}</b>`)}</p><details class="original"><summary>查看原单选题</summary><b>${esc(source.q)}</b><ol type="A">${source.o.map((o,j)=>`<li class="${letters[j]===source.a?'positive':''}">${esc(o)}</li>`).join('')}</ol>原题答案：${source.a}<p>${esc(source.e)}</p><small>${from}</small></details>`:`<p>${esc(q.e)}</p><small>${papers[q.p]} · 第 ${q.n} 题 · ${from}</small>`;
+ return `<section class="analysis" aria-live="polite"><div class="row"><h3 class="${answered&&!right?'negative':'positive'}">${icon(!answered?'Lightbulb':right?'CircleCheck':'CircleX')}${title}</h3>${gap}<b>正确答案：${esc(answer)}</b></div>${details}</section>`;
 }
 function submit(value){
  if(state.mode==='read'||revealed||session.answers[id]!=null)return;
  if(!value.trim())return toast('请先填写答案');
  session.answers[id]=value.trim();delete session.drafts[id];const ok=verdict(id)==='right';
  if(ok)delete state.wrong[id];else state.wrong[id]=true;
+ if(!ok&&q.accept)(state.wrongVariants??={})[id]=session.variants[id];
+ else if(state.wrongVariants)delete state.wrongVariants[id];
  save();draw();showFeedback();
  if(ok&&state.auto&&session.pos<session.ids.length-1)autoTimer=setTimeout(()=>go(session.pos+1),900);
 }
@@ -423,8 +654,14 @@ function modal(title,body,foot=''){
  if(!sheet.open)sheet.showModal();
 }
 const menu=(act,ic,title,desc='',active=false)=>btn(act,icon(ic)+`<span>${title}${desc?`<small>${desc}</small>`:''}</span>`+gap+(active?icon('Check','positive'):icon('ChevronRight','tiny')),'menuItem');
-function paperMenu(){modal('切换试卷',[1,2,0].map(p=>menu('paperSet:'+p,'FileText',papers[p],`${paperIds(p).length} 题`,state.mode!=='custom'&&state.paper===p)).join(''))}
-function modeMenu(){modal('练习模式',['seq','random','read',...(state.sessions.custom?['custom']:[])].map(k=>menu('modeSet:'+k,modes[k][0],k==='custom'?state.sessions.custom.title:modes[k][1],k==='custom'?`${state.sessions.custom.ids.length} 题`:modes[k][2],state.mode===k)).join('')+menu('bank','ListFilter','按题型练习'))}
+function paperMenu(){
+ const available=state.mode==='cloze'?clozeIds:paperIds;
+ modal('切换试卷',[1,2,0].map(p=>menu('paperSet:'+p,'FileText',papers[p],`${available(p).length} 题`,state.mode!=='custom'&&state.paper===p)).join(''));
+}
+function modeMenu(){
+ const keys=['seq','random','cloze','read',...(state.sessions.custom?['custom']:[])];
+ modal('练习模式',keys.map(k=>menu('modeSet:'+k,modes[k][0],k==='custom'?state.sessions.custom.title:modes[k][1],k==='custom'?`${state.sessions.custom.ids.length} 题`:modes[k][2],state.mode===k)).join('')+menu('bank','ListFilter','按题型练习'));
+}
 function settings(){
  const toggle=(k,n)=>`<label class="setting">${n}${gap}<input type="checkbox" data-pref="${k}" ${state[k]?'checked':''}></label>`;
  modal('设置',toggle('auto','答对后自动下一题')+toggle('large','大号字体')+toggle('dark','深色模式')+(page==='practice'?menu('reset','RotateCcw','重新开始本轮练习'):'')+menu('backup','History','数据备份')+menu('source','FileText','题库与答案来源','2 份试卷 · 260 题')+`<small>${storage?'记录保存在此浏览器中':'当前浏览器无法保存进度'}</small>`);
@@ -434,7 +671,7 @@ function report(isCard){
  const status=reading?`当前第 ${pos+1} 题，共 ${total} 题`:`<span class="positive">答对 ${good}</span><span class="negative">答错 ${bad}</span><span>未答 ${total-done}</span>`;
  const numbers=ids.map((i,j)=>btn('jump:'+j,j+1,`${verdict(i)} ${pos===j?'here':''} ${state.star[i]?'marked':''}`,`aria-label="第 ${j+1} 题"`)).join('');
  const summary=`<div class="big">${reading?pos+1+' / '+total:done?Math.round(good/done*100)+'%':'暂无作答'}</div><div class="center sub">${reading?'阅读位置':'已答题正确率'} · 用时 ${format(seconds)}</div>`;
- const next=done<total&&!reading?btn('unanswered','继续未答','btn primary'):btn('reset','重新开始','btn primary');
+ const next=done<total&&!reading?btn('unanswered','继续未答','btn primary'):state.mode==='cloze'?btn('newRound','换一轮','btn primary'):btn('reset','重新开始','btn primary');
  modal(isCard?'答题卡':'练习总结',`${isCard?'':summary}<div class="stats">${status}${isCard?`<span>${format(seconds)}</span>`:''}</div>${isCard?`<div class="numbers">${numbers}</div>`:menu('card','LayoutGrid','查看答题卡')+(bad?menu('retryWrong','ListRestart','重练本轮错题',bad+' 题'):'')}`,isCard?btn('summary','练习总结','btn')+(reading?btn('close','继续背题','btn primary'):next):btn('close','返回练习','btn')+next);
  if(isCard)sheet.querySelector('.here').scrollIntoView({block:'nearest'});
 }
@@ -448,22 +685,31 @@ function collection(){
  app.innerHTML=`<section class="collection"><div class="head row"><h2>${{bank:'全部题库',errors:'错题本',stars:'我的收藏'}[page]}</h2>${gap}${btn('run',icon('Play','tiny')+'开始练习','btn primary','id="start"')}</div>${segments}<div class="filter row"><label class="search">${icon('Search')}<input type="search" id="search" aria-label="搜索题目" placeholder="搜索题干、选项" value="${esc(filter.term)}"></label>${select('p',papers)}${select('t',types)}</div><div id="list"></div></section>`;
  list();
 }
+function listedQuestion(i){
+ const variant=page==='errors'&&!filter.old?state.wrongVariants?.[i]:undefined;
+ return variant==null?bank[i]:{...bank[i],...blanks[i][variant]};
+}
 function list(){
  let term=filter.term.trim().toLowerCase();
  results=paperIds(filter.p).filter(i=>{
-  const x=bank[i];return (page==='bank'||(page==='stars'?state.star[i]:filter.old?x.old:state.wrong[i]))&&(!filter.t||x.t===types[filter.t])&&[x.q,...x.o].some(s=>s.toLowerCase().includes(term));
+  const x=listedQuestion(i);return (page==='bank'||(page==='stars'?state.star[i]:filter.old?x.old:state.wrong[i]))&&(!filter.t||x.t===types[filter.t])&&[x.q,...x.o].some(s=>s.toLowerCase().includes(term));
  });
  $('start').disabled=!results.length;
  const empty=term||filter.p||filter.t?'没有匹配的题目':page==='errors'?'暂无待复习的错题':'还没有收藏题目';
  $('list').innerHTML=`<div class="stats"><span>共 ${results.length} 题</span>${btn('practice',icon('ArrowLeft','tiny')+'返回练习')}</div>`+(results.length?results.map((i,j)=>{
-  const item=bank[i];return btn('start:'+j,`<span class="entryText"><small>${papers[item.p]} · 第 ${item.n} 题 · ${item.t}</small>${esc(item.q)}</span>${state.star[i]?icon('Star','positive'):''}${icon('ChevronRight','tiny')}`,'entry');
+  const item=listedQuestion(i);return btn('start:'+j,`<span class="entryText"><small>${papers[item.p]} · 第 ${item.n} 题 · ${item.t}</small>${esc(item.q)}</span>${state.star[i]?icon('Star','positive'):''}${icon('ChevronRight','tiny')}`,'entry');
  }).join(''):`<div class="empty">${icon(tabs[page][0])}<p>${empty}</p>${btn(term||filter.p||filter.t?page:'practice',term||filter.p||filter.t?'清空筛选':'继续练习','btn')}</div>`);
 }
 function custom(ids,title,pos=0){
  if(!ids.length)return;
  const last=state.sessions.custom;
- if(!last||last.title!==title||last.ids.join()!==ids.join())state.sessions.custom=create(ids,title);
+ const variants=page==='errors'&&!filter.old?pickVariants(ids,state.wrongVariants):undefined;
+ if(!last||last.title!==title||last.ids.join()!==ids.join()||JSON.stringify(last.variants)!==JSON.stringify(variants))state.sessions.custom={...create(ids,title),variants};
  state.sessions.custom.pos=pos;state.mode='custom';activate();
+}
+function pickVariants(ids,variants){
+ const entries=ids.filter(i=>variants?.[i]!=null).map(i=>[i,variants[i]]);
+ return entries.length?Object.fromEntries(entries):undefined;
 }
 let exam,record,reviewTab='bad';
 const examNames=['两卷合考','测试一','测试二'];
@@ -521,7 +767,7 @@ function grade(data){
 function finish(){
  if(page!=='taking'||!exam)return;
  const r=grade({...exam,uid:Math.max(Date.now(),(state.history[0]?.uid||0)+1)});
- for(const i of r.bad)state.wrong[i]=true;
+ for(const i of r.bad){state.wrong[i]=true;if(state.wrongVariants)delete state.wrongVariants[i]}
  state.history.unshift(r);delete state.exams[r.p];exam=null;detail(r.uid);
 }
 function detail(uid){
@@ -559,22 +805,33 @@ function validateBackup(file){
  const s=file.state,validId=n=>Number.isInteger(n)&&n>=0&&n<bank.length;
  check(file.version==='island-1'&&[0,1,2].includes(s.paper)&&Object.hasOwn(modes,s.mode)&&Array.isArray(s.history));
  for(const k of ['dark','large','auto'])check(typeof s[k]==='boolean');
- function checkMap(map,ids,flag=false){
+ function checkVariants(variants,ids){
+  if(variants===undefined)return;
+  check(variants&&Object.getPrototypeOf(variants)===Object.prototype);
+  for(const [id,v] of Object.entries(variants))check(String(+id)===id&&ids.includes(+id)&&Number.isInteger(v)&&blanks[id][v]);
+ }
+ function checkMap(map,ids,flag=false,variants){
   check(map&&Object.getPrototypeOf(map)===Object.prototype);
   for(const [id,v] of Object.entries(map)){
    check(String(+id)===id&&ids.includes(+id));
-   const x=bank[id];check(flag?v===true:typeof v==='string'&&v.length<=150&&(!x.o.length||(v.length===1&&letters.slice(0,x.o.length).includes(v))));
+   const x=bank[id];check(flag?v===true:typeof v==='string'&&v.length<=150&&(variants?.[id]!=null||!x.o.length||(v.length===1&&letters.slice(0,x.o.length).includes(v))));
   }
  }
- function checkSession(item,ids){
+ function checkSession(item,ids,variants){
   check(Number.isInteger(item.pos)&&item.pos>=0&&item.pos<ids.length&&Number.isSafeInteger(item.seconds)&&item.seconds>=0);
-  checkMap(item.answers,ids);
+  checkMap(item.answers,ids,false,variants);
  }
  checkMap(s.star,all,true);checkMap(s.wrong,all,true);
+ checkVariants(s.wrongVariants,all);
  for(const [k,item] of Object.entries(s.sessions)){
-  check(/^(custom|[012](seq|random|read))$/.test(k)&&Array.isArray(item.ids)&&item.ids.every(validId)&&new Set(item.ids).size===item.ids.length);
+  check(/^(custom|[012](seq|random|read|cloze))$/.test(k)&&Array.isArray(item.ids)&&item.ids.every(validId)&&new Set(item.ids).size===item.ids.length);
+  checkVariants(item.variants,item.ids);
+  if(k.endsWith('cloze')){
+   const allowed=clozeIds(+k[0]);
+   check(item.ids.length===allowed.length&&item.ids.every(i=>allowed.includes(i)&&item.variants?.[i]!=null));
+  }else if(k!=='custom')check(!item.variants);
   check(!item.title||/^[\u4e00-\u9fff]{1,8}$/.test(item.title));check(item.record==null||Number.isSafeInteger(item.record));
-  checkSession(item,item.ids);checkMap(item.drafts,item.ids);
+  checkSession(item,item.ids,item.variants);checkMap(item.drafts,item.ids,false,item.variants);
  }
  check(s.mode!=='custom'||s.sessions.custom);
  for(const [k,r] of Object.entries(s.exams)){check([0,1,2].includes(r.p)&&String(r.p)===k);checkSession(r,paperIds(r.p))}
@@ -612,7 +869,19 @@ function action(cmd){
  case 'stars':case 'bank':case 'errors':visit(a);break;
  case 'scope':filter.old=v==='old';collection();break;
  case 'start':case 'run':custom(results,page==='stars'?'收藏练习':page==='bank'?'专项练习':filter.old?'原卷重练':'错题重练',+v||0);break;
- case 'retryWrong':state.sessions.custom=create(session.ids.filter(i=>verdict(i)==='wrong'),'错题重练');state.mode='custom';activate();break;
+ case 'retryWrong':{
+  const ids=session.ids.filter(i=>verdict(i)==='wrong');
+  state.sessions.custom={...create(ids,'错题重练'),variants:pickVariants(ids,session.variants)};
+  state.mode='custom';activate();break;
+ }
+ case 'swapBlank':
+  if(session.drafts[id]?.trim())modal('换个问法？','<p>当前未提交的内容会清空。</p>',btn('close','取消','btn')+btn('swapConfirm','换个问法','btn primary'));
+  else swapBlank();
+  break;
+ case 'swapConfirm':swapBlank();break;
+ case 'newRound':
+  modal('换一轮随机填空？',`<p>${papers[state.paper]}的 ${session.ids.length} 道题将重新排序，每题换一个问法。本轮作答和计时会清零，错题与收藏保留。</p>`,btn('close','取消','btn')+btn('confirm','换一轮','btn primary'));
+  break;
  case 'choose':submit(v);break;
  case 'star':if(state.star[id])delete state.star[id];else state.star[id]=true;save();draw();break;
  case 'next':if(session.pos===session.ids.length-1)report(false);else go(session.pos+1);break;
@@ -635,7 +904,7 @@ function action(cmd){
  case 'close':sheet.close();break;
  case 'source':modal('题库与答案来源','<p><b>测试一 · 140 题</b><br>采用原卷标准答案与解析。</p><p><b>测试二 · 120 题</b><br>依据得分记录还原答案并补充解析，非官方标准答案。</p>');break;
  case 'reset':modal('重新开始本轮练习？','<p>本轮的作答记录与计时将清零，收藏、错题本和其他练习的进度会保留。</p>',btn('close','取消','btn')+btn('confirm','重新开始','btn primary'));break;
- case 'confirm':if(state.mode==='custom'){state.sessions.custom=create(session.ids,session.title);activate()}else activate(true);break;
+ case 'confirm':if(state.mode==='custom'){state.sessions.custom={...create(session.ids,session.title),variants:session.variants,record:session.record};activate()}else activate(true);break;
  }
 }
 document.addEventListener('click',e=>{

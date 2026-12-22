@@ -194,6 +194,155 @@ dialog:not(:has(#pageZoom,.fullFigure)){max-width:calc(100vw / var(--page-scale)
 .stemTable table{border-collapse:collapse;font-size:15px;min-width:100%;text-align:center;white-space:nowrap}
 .stemTable :is(th,td){border:1px solid var(--rule);padding:5px 9px}
 .stemTable th{background:var(--wash)}
+.landing{--sea:#00796f;--deep:#12474d;--numbers:"Segoe UI",system-ui,sans-serif}
+.landing .top{isolation:isolate}
+.landing .top::before{content:"";position:absolute;z-index:-1;left:50%;transform:translateX(-50%);top:0;width:100cqw;height:100%;background:linear-gradient(#e3fcf8,#bdeee8)}
+.landing .tools{gap:12px}
+.landing .tools .ashore{width:auto;gap:7px;border-radius:30px;background:#e6faf3;color:#116859;padding:6px 13px;font-size:14px;font-weight:600}
+.ashore::before{content:"";width:7px;height:7px;border-radius:50%;background:#0ab07d;box-shadow:0 0 0 3px #0db4821a}
+.ashore.waiting{background:var(--wash);color:var(--secondary)}
+.ashore.waiting::before{background:var(--muted);box-shadow:none}
+.landing .hero{--sky:200px;--shore:#6ad4cd;position:relative;isolation:isolate;height:auto;background:linear-gradient(#bdeee8 10%,var(--shore) 42%);color:var(--deep);overflow:hidden}
+.landing .hero::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:var(--sky);background:#bdeee8 url(./figures/header-desktop.webp) center top/auto 100% no-repeat;mask-image:linear-gradient(transparent,black 3% 97%,transparent)}
+.landing .hero #hero{height:var(--sky);gap:4px;padding-bottom:24px;flex-direction:column;align-items:flex-start}
+.shore{position:relative;background:linear-gradient(var(--shore),#a4e9df 55%,#e7faf6 88%,white)}
+.landing .hero .shore .wrap{display:block;height:auto;padding:0}
+.landing .hero h1{display:flex;align-items:center;gap:3px;font-size:17px;letter-spacing:.03em}
+.aboutTide{width:29px;height:29px;border-radius:50%;color:inherit}
+.aboutTide svg{width:17px;height:17px}
+.aboutTide:hover{background:#ffffff7a}
+.islandSum{position:relative;display:flex;align-items:baseline;gap:8px;font-size:19px;font-weight:700}
+.islandSum[data-gain]::after{content:attr(data-gain);position:absolute;left:calc(100% + 7px);top:12%;border-radius:15px;padding:2px 9px;background:#ffdc76;color:#66440b;font:700 15px/1.3 var(--numbers);animation:tideGain 2.2s ease-out both;pointer-events:none}
+@keyframes tideGain{0%{opacity:0;transform:translateY(8px)}18%,70%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-10px)}}
+.islandSum b{font:800 52px/1.12 var(--numbers);letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.landing .hero p{display:flex;align-items:center;font-size:16px;line-height:1.4;gap:13px;margin-top:5px}
+.landing .hero p b{font-weight:750}
+.landing .hero p i{height:14px;width:1px;background:#1f786858}
+.landing main{padding-top:24px}
+.swellHead,.chooseHead,.courseVolume,.axisHours{display:flex;align-items:center}
+.swellHead,.chooseHead{gap:10px}
+.swellHead h2,.chooseHead h2{font-size:21px;line-height:1.4;font-weight:700;letter-spacing:.01em}
+.swellHead{position:relative;z-index:1;gap:6px;padding-top:4px;pointer-events:none}
+.swellHead h2{display:flex;align-items:center;gap:7px;font-size:16px}
+.swellHead svg{color:#156060;width:21px;height:21px}
+.swellHead small,.chooseHead small,.rangeName{color:var(--secondary);font-size:14px}
+.swellHead small{color:#205358}
+.swellHead output{margin-left:auto;color:var(--deep);font-size:14px;font-variant-numeric:tabular-nums}
+.swellHead b{font-size:17px;margin-left:5px}
+#tidalChart{position:relative;display:block;cursor:crosshair;touch-action:pan-y;outline-offset:4px;border-radius:8px}
+#tidalChart:focus-visible,.ranges button:focus-visible,.ashore:focus-visible,.aboutTide:focus-visible{outline:2px solid #0a968e;outline-offset:1px}
+#seaPlot{width:100%;display:block;height:122px;overflow:visible;pointer-events:none}
+.axisHours{position:relative;height:30px;font-size:13px;color:#27585d;font-variant-numeric:tabular-nums;pointer-events:none}
+.axisHours span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
+.axisHours .picked{font-weight:700;color:var(--sea)}
+#boat{transform-box:fill-box;transform-origin:50% 85%;animation:rockBoat 4.8s ease-in-out infinite}
+@keyframes rockBoat{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(3deg) translateY(-1px)}}
+.chooseHead{margin-bottom:14px}
+.ranges{display:flex;padding:3px;background:#eff5f5;border-radius:10px}
+.ranges button{font-size:14px;line-height:28px;width:58px;border-radius:8px;color:var(--secondary)}
+.ranges button[aria-pressed=true]{font-weight:700;background:white;box-shadow:0 1px 4px #1732431c;color:var(--sea)}
+.rangeName{margin-left:auto}
+.landing .courseList{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:16px}
+.landing .course{--fill:#0db7a0;--shade:#00796f;position:relative;display:grid;grid-template-columns:auto 1fr auto;column-gap:16px;row-gap:13px;min-height:0;padding:18px 20px;border-radius:16px;transition:background .18s,border-color .18s}
+.landing .course.network{--fill:#6197ea;--shade:#315fa7}
+.landing .course.os{--fill:#a384e5;--shade:#7150b9}
+.landing .course.marx{--fill:#f48271;--shade:#ad4338}
+.landing .course strong{font-size:19px}
+.landing .course small{margin-top:2px;font-size:14px}
+.landing .courseIcon{width:52px;height:52px;border-radius:14px}
+.landing .courseIcon svg{width:28px;height:28px}
+.landing .course>svg{color:#7c9097;grid-column:-2;grid-row:1}
+.courseVolume{grid-column:1/-1;gap:14px;font-size:14px;color:var(--shade);font-variant-numeric:tabular-nums;font-weight:600}
+.courseVolume span{min-width:74px;text-align:right}
+.courseVolume i{flex:1;height:7px;border-radius:8px;background:color-mix(in srgb,var(--fill) 13%,white);overflow:hidden}
+.courseVolume em{display:block;height:100%;width:0;background:var(--fill);border-radius:8px;transition:width .45s ease}
+.courseVolume span{white-space:nowrap}
+.tideDetails{padding:6px 0;font-size:15px;line-height:1.75}
+.tideDetails p{margin:0 0 12px}
+.tideDetails p:last-child{margin:0}
+.tideDetails b{color:var(--teal)}
+@media(hover:hover){.landing .course:hover{border-color:var(--fill);background:color-mix(in srgb,var(--fill) 4%,white)}}
+@media(prefers-reduced-motion:reduce){#boat{animation:none}.courseVolume em{transition:none}.islandSum[data-gain]::after{display:none}}
+@container(max-width:920px){
+ .landing .hero{--sky:178px}
+ .landing .course{padding:15px;gap:12px}
+ .landing .course strong{font-size:18px}
+}
+@container(max-width:740px){
+ .landing .hero{--sky:158px}
+ .landing .hero::before{background-position:49% top}
+ .landing .hero #hero{gap:2px;padding-bottom:19px}
+ .islandSum b{font-size:40px}
+ .landing .hero p{font-size:14px}
+ .landing .courseList{grid-template-columns:1fr;gap:12px}
+ .landing .course{grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px}
+ .courseVolume{grid-column:auto;flex-direction:column-reverse;align-items:flex-end;gap:5px;min-width:90px}
+ .courseVolume span{min-width:0}
+ .courseVolume i{width:100%;flex:none;height:6px}
+ #seaPlot{height:110px}
+}
+@container(max-width:600px){
+ .landing .tools{gap:5px}
+ .landing .tools .ashore{font-size:13px;padding:5px 10px}
+ .landing .hero{--sky:clamp(138px,34cqw,170px)}
+ .landing .hero::before{background-image:url(./figures/header-mobile.webp);background-size:100% 100%}
+ .landing .hero h1{font-size:15px;gap:0}
+ .landing .hero p{gap:8px;margin-top:3px}
+ .landing .hero p i{height:12px}
+ .islandSum{gap:5px;font-size:15px}
+ .islandSum[data-gain]::after{font-size:13px;padding:2px 6px;left:calc(100% + 4px)}
+ .islandSum b{font-size:clamp(30px,9cqw,40px)}
+ .landing main{padding-top:17px}
+ .chooseHead{gap:7px}
+ .chooseHead h2{font-size:18px}
+ .swellHead h2{font-size:14px;gap:5px}
+ .swellHead svg{width:18px;height:18px}
+ .swellHead small,.swellHead output,.chooseHead small,.rangeName{font-size:13px}
+ .swellHead b{font-size:16px;margin-left:4px}
+ #seaPlot{height:102px}
+ .axisHours{font-size:12px}
+ .chooseHead{margin-bottom:10px}
+ .chooseHead small{display:none}
+ .ranges button{width:46px;font-size:13px;line-height:26px}
+ .landing .courseList{gap:10px}
+ .landing .course{padding:14px;gap:11px;border-radius:13px}
+ .landing .course strong{font-size:17px}
+ .landing .course small{font-size:13px}
+ .landing .courseIcon{width:45px;height:45px;border-radius:12px}
+ .landing .courseIcon svg{width:24px;height:24px}
+ .landing .course>svg{width:16px}
+ .courseVolume{min-width:62px;font-size:13px}
+}
+@container(max-width:400px){
+ .landing .hero p{font-size:13px;gap:6px}
+ .landing .course{gap:9px;padding:13px 11px}
+ .landing .course>svg{display:none}
+ .landing .course{grid-template-columns:auto minmax(0,1fr) auto}
+ .landing .course strong{font-size:16px}
+ .landing .course small{font-size:12px}
+ .courseVolume{min-width:56px}
+}
+@container(max-width:350px){
+ .landing .hero{--sky:132px}
+ .landing .hero p{font-size:12px;gap:4px}
+ .landing .courseIcon{width:37px;height:37px}
+ .landing .course{gap:7px;padding:12px 9px}
+ .landing .course small{line-height:1.3}
+ .swellHead small,.rangeName{display:none}
+ .ranges{margin-left:auto}
+ .islandSum[data-gain]::after{display:none}
+}
+@container(max-width:300px){
+ .landing .courseIcon,.swellHead h2 svg{display:none}
+ .landing .hero{--sky:140px}
+ .landing .hero::before{background-size:auto 100%;background-position:left top}
+ .landing .hero p{flex-wrap:wrap;max-width:56%;line-height:1.15}
+ .landing .hero p i{display:none}
+ .landing .tools .ashore{font-size:12px;padding:4px 6px}
+ .swellHead,.chooseHead{flex-wrap:wrap}
+ .ranges{margin-left:auto}
+ .landing .course{grid-template-columns:1fr auto}
+}
 </style>
 <header class="wrap top row"><a class="logo" href="?" aria-label="刷题岛，返回选课页" title="返回选课页"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12 20 3l18 9-18 9Z" fill="currentColor"/><path d="M8 19v8q12 10 24 0v-8M37 13v12"/><path d="M14 12l4 3 8-6" stroke="white"/></svg>刷题岛</a><nav id="tabs" class="tabs"></nav><div id="tools" class="tools row"></div></header>
 <section class="hero"><div class="wrap" id="hero"></div></section>
@@ -311,19 +460,38 @@ function showCourses(){
  logo.removeAttribute('href');
  logo.removeAttribute('title');
  logo.removeAttribute('aria-label');
- $('tools').innerHTML=tool('settings','Settings','页面缩放设置');
+ $('tools').innerHTML=btn('tideInfo','连接中…','ashore waiting','id="ashore"')+tool('settings','Settings','页面缩放设置');
  const entries=Object.entries(courses);
  const total=entries.reduce((sum,[,c])=>sum+c.count,0);
- $('hero').innerHTML=`<h1>选择课程</h1><p>${entries.length} 门课程，共 ${total} 道题</p>`;
+ $('hero').innerHTML=`<h1>全岛累计刷题<button data-act="tideInfo" aria-label="了解统计规则" class="aboutTide">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></svg>
+  </button></h1>
+  <div class="islandSum"><b id="islandTotal">—</b>题</div>
+  <p><span>今日刷了 <b id="islandToday">—</b> 题</span><i></i><span><b id="islandLearned">—</b> 人已学</span></p>`;
  const links=entries.map(([key,c])=>{
   const topics=c.mix?c.types.slice(1).map(t=>t.slice(0,-1)).join('、'):'测试一、测试二';
   return `<a class="course ${key}" href="?course=${key}">
    <span class="courseIcon">${icon(c.icon)}</span>
    <span><strong>${c.name}</strong><small>${c.count} 题 · ${topics}</small></span>
+   <span class="courseVolume" id="volume-${key}"><i><em></em></i><span>— 题</span></span>
    ${icon('ChevronRight')}
   </a>`;
  });
- app.innerHTML=`<nav class="courseList" aria-label="选择课程">${links.join('')}</nav>`;
+ $('hero').insertAdjacentHTML('afterend',`<section class="shore" aria-labelledby="tideTitle"><div class="wrap">
+   <div class="swellHead"><h2 id="tideTitle"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-width="2.1">
+    <path d="M2 7q2.5-3 5 0t5 0t5 0t5 0M2 12q2.5-3 5 0t5 0t5 0t5 0M2 17q2.5-3 5 0t5 0t5 0t5 0"/></svg>刷题潮汐</h2>
+    <small>近 24 小时</small><output id="hourLabel">同步中…</output>
+   </div>
+   <div id="tidalChart" role="slider" aria-label="查看每小时刷题量" aria-valuemin="0" aria-valuemax="23" aria-valuenow="23" tabindex="0">
+    <svg aria-hidden="true" id="seaPlot"></svg><div aria-hidden="true" id="axisHours" class="axisHours"></div>
+   </div>
+  </div></section>`);
+ app.innerHTML=`<div class="chooseHead"><h2>选择课程</h2><small>${entries.length} 门 · ${total.toLocaleString('zh-CN')} 题</small>
+   <span class="rangeName">全岛刷题量</span><div class="ranges" role="group" aria-label="全岛刷题量">
+    <button type="button" data-period="today" aria-pressed="true">今日</button><button type="button" data-period="total" aria-pressed="false">累计</button>
+   </div>
+  </div>
+  <nav class="courseList" aria-label="选择课程">${links.join('')}</nav>`;
 }
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,1700)}
 function warnStorage(text){
@@ -588,6 +756,7 @@ function submit(value){
  if(!ok&&q.accept)(state.wrongVariants??={})[id]=session.variants[id];
  else if(state.wrongVariants)delete state.wrongVariants[id];
  save();draw();showFeedback();
+ countAnswers(1);
  if(ok&&state.auto&&session.pos<session.ids.length-1)autoTimer=setTimeout(()=>go(session.pos+1),900);
 }
 function showFeedback(){
@@ -843,6 +1012,7 @@ function finish(){
  const r=grade({...exam,uid:Math.max(Date.now(),(state.history[0]?.uid||0)+1)});
  for(const i of r.bad){state.wrong[i]=true;if(state.wrongVariants)delete state.wrongVariants[i]}
  state.history.unshift(r);delete state.exams[r.p];exam=null;detail(r.uid);
+ countAnswers(examIds(r).length-r.missed.length);
 }
 function detail(uid){
  record=state.history.find(r=>r.uid===uid);if(!record)return;
@@ -960,6 +1130,12 @@ async function restoreFile(file){
 function action(cmd){
  const [a,v]=cmd.split(':');clearTimeout(autoTimer);
  switch(a){
+ case 'tideInfo':modal('全岛统计怎么算？',`<div class="tideDetails">
+  <p><b>刷题量</b>　每提交一道练习计一次，答对答错都算。考试交卷时只计已答题。看答案、改选和导入存档都不增加次数。</p>
+  <p><b>今日已学</b>　今天至少提交过一道题的浏览器数。同一浏览器打开多个标签页只算一次，换设备可能重复计算。</p>
+  <p><b>人在岛上</b>　最近 35 秒内有页面在前台的浏览器数。首页每 3 秒更新一次。</p>
+  <p><b>刷题潮汐</b>　点按海面或拖动小帆船，查看每小时的题量。每天按北京时间零点换日，课程色条表示该科占所选时段总题量的比例。</p>
+  <p>统计从上线开始，只上传匿名编号、时间、课程和题数。答案、收藏和进度保存在本机。</p></div>`);break;
  case 'backup':backup();break;
  case 'export':exportData();break;
  case 'import':$('backupFile').click();break;
@@ -1076,6 +1252,17 @@ if(landing){
  else if(resume!=null&&state.exams[resume])take(resume);
  else if(resume!=null)detail(resume);
 }
+// Statistics run independently of quiz storage, grading and course loading.
+const pendingCounts=[];
+function countAnswers(count){
+ if(!count||stale)return;
+ pendingCounts.push({course,count,at:Date.now()});
+ window.dispatchEvent(new Event('quiz-answered'));
+}
+window.islandCounts=pendingCounts;
+requestScript('./island-live.js').catch(()=>{
+ if(landing){$('ashore').textContent='统计暂不可用';$('hourLabel').textContent='请稍后重试'}
+});
 startPresence();
 </script>
 </html>

@@ -1,6 +1,11 @@
 (() => {
   'use strict';
-  const endpoint = 'https://quiz-island-live.openaphid16384.chatgpt.site/v1';
+  const endpoints = [
+    'https://mikuiii.w7s.io/web-quiz-island/v1',
+    'https://mikuiii.w7s.cloud/web-quiz-island/v1'
+  ];
+  const heartbeat = 24000;
+  let preferred = 0;
   const $ = id => document.getElementById(id);
   const chart = $('tidalChart');
   const fmt = n => n.toLocaleString('zh-CN');
@@ -200,6 +205,41 @@
     }
     refresh();
   }
+
+  function validSnapshot(data) {
+    return data?.courses && courses.every(k => Number.isSafeInteger(data.courses[k]?.total) &&
+      Number.isSafeInteger(data.courses[k]?.today)) && Number.isSafeInteger(data.now) &&
+      Array.isArray(data.hours) && data.hours.length === 24 && data.hours.every(Number.isSafeInteger) &&
+      Number.isSafeInteger(data.online) && Number.isSafeInteger(data.learned);
+  }
+
+  // Both domains reach the same database. Reuse the body (including receipt
+  // IDs) even when the first write succeeded but its response was lost.
+  async function sync(body) {
+    for (let attempt = 0; attempt < endpoints.length; attempt++) {
+      const index = (preferred + attempt) % endpoints.length;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
+      try {
+        const options = {
+          credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+          signal: controller.signal
+        };
+        if (body) Object.assign(options, {method: 'POST', body, keepalive: true});
+        const response = await fetch(endpoints[index], options);
+        if (!response.ok) throw new Error('stats offline');
+        const data = await response.json();
+        if (!validSnapshot(data)) throw new Error('invalid stats');
+        preferred = index;
+        return data;
+      } catch (error) {
+        if (!navigator.onLine || attempt === endpoints.length - 1) throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+  }
+
   async function refresh() {
     if (busy) return;
     clearTimeout(timer);
@@ -209,19 +249,9 @@
     }
     busy = true;
     const events = Array.from(queue.values()).slice(0,12);
-    const post = !!events.length || Date.now() - lastPing >= 12000;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const post = !!events.length || Date.now() - lastPing >= heartbeat;
     try {
-      const options = {credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal};
-      if (post) Object.assign(options,{method:'POST',body:JSON.stringify({visitor,events}),keepalive:true});
-      const response = await fetch(endpoint,options);
-      if (!response.ok) throw new Error('stats offline');
-      const data = await response.json();
-      if (!data.courses || !courses.every(k => Number.isSafeInteger(data.courses[k]?.total) &&
-          Number.isSafeInteger(data.courses[k]?.today)) || !Number.isSafeInteger(data.now) ||
-          !Array.isArray(data.hours) || data.hours.length !== 24 || !data.hours.every(Number.isSafeInteger) ||
-          !Number.isSafeInteger(data.online) || !Number.isSafeInteger(data.learned)) throw new Error('invalid stats');
+      const data = await sync(post ? JSON.stringify({visitor,events}) : null);
       if (post) lastPing = Date.now();
       for (const e of events) {
         queue.delete(e.id);
@@ -234,11 +264,10 @@
       failures++;
       unavailable();
     } finally {
-      clearTimeout(timeout);
       busy = false;
       if (!document.hidden && navigator.onLine) {
         const wait = failures ? Math.min(30000, 1500 * 2**failures) :
-          queue.size ? 100 : chart ? 3000 : 12000;
+          queue.size ? 100 : chart ? 3000 : Math.max(100, heartbeat - (Date.now() - lastPing));
         timer = setTimeout(refresh, wait);
       }
     }

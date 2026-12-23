@@ -1260,7 +1260,7 @@ function countAnswers(count){
  window.dispatchEvent(new Event('quiz-answered'));
 }
 window.islandCounts=pendingCounts;
-requestScript('./island-live.js').catch(()=>{
+requestScript('./island-live.js?v=20261223').catch(()=>{
  if(landing){$('ashore').textContent='统计暂不可用';$('hourLabel').textContent='请稍后重试'}
 });
 startPresence();

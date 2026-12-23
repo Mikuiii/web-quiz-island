@@ -1,5 +1,5 @@
 {
   "bindings": {
-    "db": [{ "binding": "DB", "migrations": "migrations" }]
+    "d1": [{ "binding": "DB", "migrations": "migrations" }]
   }
 }

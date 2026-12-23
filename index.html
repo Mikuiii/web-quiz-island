@@ -792,9 +792,10 @@ function modeMenu(){
 }
 const zoomKey='quiz-island:zoom:v1';
 const minZoom=80,maxZoom=130,zoomStep=5;
-let pageZoom=100;
+const defaultZoom=landing?80:100;
+let pageZoom=defaultZoom;
 function applyZoom(value){
- if(!Number.isInteger(value)||value<minZoom||value>maxZoom||value%zoomStep!==0)value=100;
+ if(!Number.isInteger(value)||value<minZoom||value>maxZoom||value%zoomStep!==0)value=defaultZoom;
  pageZoom=value;
  document.body.style.setProperty('--page-scale',value/100);
  if(!$('pageZoom'))return;
@@ -802,14 +803,17 @@ function applyZoom(value){
  $('zoomValue').value=value+'%';
  $('zoomOut').disabled=value===minZoom;
  $('zoomIn').disabled=value===maxZoom;
- $('zoomReset').disabled=value===100;
+ $('zoomReset').disabled=value===defaultZoom;
 }
 function loadZoom(){
  try{applyZoom(Number(localStorage.getItem(zoomKey)))}catch{applyZoom(pageZoom)}
 }
 function setZoom(value){
  applyZoom(value);
- try{localStorage.setItem(zoomKey,String(pageZoom))}catch{warnStorage('此浏览器无法保存缩放比例。')}
+ try{
+  if(pageZoom===defaultZoom)localStorage.removeItem(zoomKey);
+  else localStorage.setItem(zoomKey,String(pageZoom));
+ }catch{warnStorage('此浏览器无法保存缩放比例。')}
 }
 window.addEventListener('pageshow',event=>{if(event.persisted)loadZoom()});
 window.addEventListener('storage',event=>{if(event.key===zoomKey)applyZoom(Number(event.newValue))});
@@ -820,7 +824,7 @@ function settings(){
  const scale=`<div class="zoomControl">
   <div class="row">
    <label for="pageZoom">页面缩放（DPI）</label><output id="zoomValue" for="pageZoom"></output>
-   ${gap}${btn('zoomReset','恢复 100%','','id="zoomReset"')}
+   ${gap}${btn('zoomReset',`恢复 ${defaultZoom}%`,'','id="zoomReset"')}
   </div>
   <div class="row">
    ${btn('zoomOut','−','step','id="zoomOut" aria-label="缩小页面"')}
@@ -1201,7 +1205,7 @@ function action(cmd){
  case 'settings':settings();break;
  case 'zoomOut':setZoom(pageZoom-zoomStep);break;
  case 'zoomIn':setZoom(pageZoom+zoomStep);break;
- case 'zoomReset':setZoom(100);break;
+  case 'zoomReset':setZoom(defaultZoom);break;
  case 'close':sheet.close();break;
  case 'source':showSource();break;
  case 'home':location.assign('?');break;

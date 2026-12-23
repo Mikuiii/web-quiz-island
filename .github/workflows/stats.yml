@@ -1,0 +1,38 @@
+name: Deploy island statistics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '_stats/**'
+      - '.github/workflows/stats.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency: island-stats-production
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Identify this deployment to W7S
+        id: identity
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const token = await core.getIDToken('w7s.io')
+            core.setSecret(token)
+            core.setOutput('token', token)
+      - uses: w7s-io/w7s-deploy@159158ba5b192544246fa55a827a2d4663c2e41a # v1
+        with:
+          working-directory: _stats
+          token: ${{ steps.identity.outputs.token }}
+          usage-warnings-issue: false

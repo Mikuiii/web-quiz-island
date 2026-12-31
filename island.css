@@ -1,0 +1,1002 @@
+/* The sky, horizon and tide share one coordinate system on every screen. */
+:root {
+  --ink:#153540;
+  --secondary:#496670;
+  --muted:#687f88;
+  --rule:#dce9e9;
+  --teal:#007b71;
+  --primary:#00897c;
+  --wash:#f2f8f8;
+  --tint:#e3f8f2;
+  --bad:#c73f4e;
+  --red:#fff0ee;
+  --star:#ce8312;
+  --page:#f2f9f8;
+  background:var(--page);
+  --sky-top:#e1f9f9;
+  --sky-base:#c4eff1;
+  --sky-bottom:#c1f4e7;
+  --sea:#68d3cc;
+  --deep:#103f48;
+  --surface-line:rgb(20 97 99 / 10%);
+  --surface-shadow:0 6px 22px -10px rgb(32 91 94 / 14%);
+  --snap:cubic-bezier(.18,.78,.32,1);
+}
+:root.dark {
+  --ink:#eef9f7;
+  --secondary:#b5cece;
+  --muted:#9bb6b7;
+  --rule:#345059;
+  --bg:#172e36;
+  --wash:#203e46;
+  --primary:#008677;
+  --teal:#6ae2c7;
+  --tint:#174a46;
+  --bad:#ff9e91;
+  --red:#4f3036;
+  --star:#ffce64;
+  --page:#0f232b;
+  --sky-top:#142c3d;
+  --sky-base:#1d4251;
+  --sky-bottom:#365971;
+  --sea:#235962;
+  --deep:#f0fafa;
+  --surface-line:rgb(158 242 226 / 11%);
+  --surface-shadow:0 8px 20px rgb(2 17 24 / 18%);
+}
+body {
+  --rail:900px;
+  --sky:160px;
+  --dock:28px;
+  background:var(--page);
+  padding-bottom:1px;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body.landing {
+  --rail:1112px;
+  --sky:clamp(244px,18.7cqw,288px);
+  --dock:0px;
+}
+.wrap { max-width:var(--rail) }
+.top {
+  isolation:isolate;
+  z-index:3;
+  position:relative;
+  justify-content:space-between;
+  height:70px;
+  gap:18px;
+  max-width:1072px;
+}
+.top::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  width:100cqw;
+  inset:0 auto 0 50%;
+  transform:translateX(-50%);
+  background:linear-gradient(var(--sky-top),var(--sky-base));
+}
+.landing .top { height:84px;max-width:var(--rail) }
+.logo,.top .logo {
+  color:var(--deep);
+  gap:8px;
+  font-size:23px;
+  white-space:nowrap;
+  letter-spacing:.02em;
+  line-height:1.2;
+}
+.landing .logo { font-size:27px }
+.logo img { width:40px;height:auto;transition:transform .25s var(--snap) }
+.landing .logo img { width:49px }
+.tools { gap:6px }
+.tools .icon {
+  position:relative;
+  color:var(--deep);
+  border:1px solid rgb(255 255 255 / 45%);
+  background:rgb(255 255 255 / 55%);
+  width:40px;
+  height:40px;
+  border-radius:50%;
+}
+.dark .tools .icon { border-color:#ffffff20;background:#ffffff0e }
+.tools .icon svg { transition:transform .32s var(--snap) }
+.landing .tools { gap:15px }
+.landing .tools .icon { width:45px;height:45px }
+.landing .tools .icon svg { width:23px;height:23px }
+.landing .tools .ashore {
+  display:flex;
+  align-items:center;
+  white-space:nowrap;
+  width:auto;
+  gap:10px;
+  height:43px;
+  border-radius:25px;
+  color:#165854;
+  background:rgb(255 255 255 / 62%);
+  border:1px solid rgb(255 255 255 / 76%);
+  padding-inline:19px;
+  font-size:16px;
+  font-weight:600;
+}
+.ashore::before {
+  content:"";width:8px;height:8px;border-radius:50%;
+  background:#09ad78;box-shadow:0 0 0 5px #47cda428;
+}
+.ashore.waiting::before { background:var(--muted);box-shadow:none }
+.tabs {
+  display:flex;
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+}
+.tabs button {
+  position:relative;
+  font-weight:500;
+  font-size:16px;
+  padding:0 17px;
+  min-height:40px;
+  white-space:nowrap;
+  border-radius:21px;
+  color:var(--deep);
+}
+.tabs button svg { height:18px;width:18px }
+.tabs button.active {
+  font-weight:700;
+  background:var(--bg);
+  color:var(--teal);
+  box-shadow:0 2px 7px #105f6910;
+}
+.hero {
+  position:relative;
+  color:var(--deep);
+  isolation:isolate;
+  overflow:hidden;
+  background:linear-gradient(var(--sky-base),var(--sky-bottom) 84%,var(--sea) 84%);
+}
+.hero #hero {
+  display:flex;
+  flex-direction:column;
+  gap:11px;
+  align-items:flex-start;
+  justify-content:center;
+  height:var(--sky);
+  padding:0 0 calc(var(--sky)*.16) 18px;
+}
+.hero .heading { gap:14px }
+.hero h1 { font-size:32px;line-height:1.3;letter-spacing:.02em }
+.heading .paper,.hero .mode button:first-child {
+  height:36px;
+  font-size:15px;
+  gap:7px;
+  font-weight:600;
+  background:rgb(255 255 255 / 57%);
+  border:1px solid rgb(255 255 255 / 62%);
+  border-radius:18px;
+  padding-inline:14px;
+}
+.dark .heading .paper,.dark .hero .mode button:first-child {background:#ffffff12;border-color:#ffffff2b}
+.mode { gap:14px;font-variant-numeric:tabular-nums;font-weight:500 }
+.mode svg { width:17px;height:17px }
+.mode .tiny,.heading .tiny { width:15px;height:15px }
+.mode .timer { height:36px;justify-content:flex-start;gap:7px;font-weight:550 }
+.mode .sep { display:none }
+.coast {
+  position:absolute;
+  pointer-events:none;
+  inset:0 0 auto;
+  height:var(--sky);
+  z-index:-1;
+  background:linear-gradient(var(--sky-base),var(--sky-bottom) 85.4%,var(--sea) 85.6%);
+}
+.islands {
+  position:absolute;
+  width:100%;
+  bottom:14.4%;
+  height:25%;
+  background:url(./figures/horizon.webp) center bottom / max(980px,100%) 100% no-repeat;
+}
+.wavelets {
+  position:absolute;
+  inset:85.6% 0 0;
+  background:url(./figures/ripples.webp) center -32px / 760px 122px repeat;
+}
+.postcard {
+  position:relative;
+  max-width:var(--rail);
+  height:100%;
+  width:calc(100% - var(--gap)*2);
+  margin:auto;
+}
+.coast i {
+  display:block;
+  position:absolute;
+  background-size:contain;
+  background-position:center;
+  background-repeat:no-repeat;
+}
+.little-island {
+  width:43%;
+  height:101%;
+  right:0;
+  bottom:0;
+  background-image:url(./figures/islet.webp);
+  background-position:center bottom !important;
+}
+.cloud {
+  background-image:url(./figures/cumulus.webp);
+  opacity:.91;
+  width:23%;
+  height:24%;
+}
+.cloud-near {right:-9%;top:40%}
+.cloud-side {left:-24%;top:23%;width:21%}
+.cloud-far {right:49%;width:9%;height:13%;top:7%;background-image:url(./figures/cloud.webp);opacity:.78}
+.paper-plane {right:39%;top:31%;width:16%;height:25%;background-image:url(./figures/post.webp)}
+.twinkle {width:3.6%;height:9%;background-image:url(./figures/glow.webp)}
+.glint-a {right:32%;top:12%}
+.glint-b {right:13%;top:34%;height:7%}
+.dark .little-island {filter:brightness(.83) saturate(.86)}
+.dark .islands,.dark .wavelets {opacity:.28}
+.dark .cloud {opacity:.13}
+.dark .twinkle {filter:drop-shadow(0 0 4px #ffcc76)}
+.dark .paper-plane {opacity:.75}
+
+/* The readout and the chart belong to the same seascape. */
+.landing .hero #hero {gap:5px;padding:0 0 calc(var(--sky)*.15) 12px}
+.landing .hero h1 {
+  display:flex;align-items:center;gap:4px;font-size:21px;
+  letter-spacing:.035em;line-height:1.36;color:#21565b;
+}
+.aboutTide { width:31px;height:31px;border-radius:50%;color:#3f7779 }
+.aboutTide svg { width:19px;height:19px }
+.islandSum {
+  display:flex;gap:12px;align-items:baseline;
+  position:relative;color:#103e4b;font-size:23px;font-weight:700;
+}
+.islandSum b {
+  font-family:"Segoe UI",system-ui,sans-serif;
+  font-size:clamp(68px,5.3cqw,83px);
+  font-weight:760;
+  line-height:1.09;
+  letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;
+}
+.islandSum[data-gain]::after {
+  content:attr(data-gain);position:absolute;left:calc(100% + 8px);top:14%;
+  background:#ffdc76;color:#66440b;pointer-events:none;
+  padding:3px 9px;font-size:16px;border-radius:14px;
+  animation:rise 2.2s ease-out both;
+}
+.landing .hero p {
+  display:flex;
+  align-items:center;
+  gap:17px;
+  color:#255960;
+  font-size:18px;
+  line-height:1.4;
+  margin-top:8px;
+}
+.landing .hero p i { height:15px;width:1px;background:#235d6140 }
+.landing .hero p b { color:#123f48;font-size:1.15em;font-variant-numeric:tabular-nums }
+.shore {
+  position:relative;
+  background:linear-gradient(var(--sea),#8bdfd3 37%,#c4f0e7 72%,var(--page));
+}
+.swellHead,.chooseHead,.courseVolume { display:flex;align-items:center }
+.swellHead { pointer-events:none;gap:12px;padding:8px 5px 0;color:#124b50 }
+.swellHead h2 { display:flex;gap:9px;align-items:center;font-size:18px }
+.swellHead svg { width:25px;height:25px }
+.swellHead small,.swellHead output { color:#22575c;font-size:16px }
+.swellHead output { margin-left:auto;font-variant-numeric:tabular-nums }
+.swellHead b { font-size:19px;color:#114c51;margin-left:4px }
+#tidalChart {position:relative;cursor:crosshair;touch-action:pan-y;outline-offset:4px;border-radius:8px}
+.ashore:focus-visible,.aboutTide:focus-visible,.course:focus-visible {outline:3px solid var(--primary);outline-offset:2px}
+#tidalChart:focus-visible {outline:2px solid var(--primary);outline-offset:-1px}
+#seaPlot {width:100%;height:172px;display:block;overflow:visible;pointer-events:none}
+.tideLevels {fill:#1b5156;font-size:14px;font-variant-numeric:tabular-nums}
+.tideLevels text {paint-order:stroke;stroke:#b2eee0;stroke-width:3px;stroke-linejoin:round}
+#tidePeak {
+  position:absolute;
+  top:3px;
+  line-height:27px;
+  padding:0 11px;
+  border-radius:14px;
+  background:#fff1c5;
+  color:#754306;
+  font-size:15px;
+  font-weight:650;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 1px 0 #b6772226,inset 0 0 0 1px #ffffffe6;
+  transition:left .32s var(--snap);
+  pointer-events:none;
+}
+#tidePeak.emptyTide {background:transparent;color:var(--deep);font-weight:500;box-shadow:none;top:30%}
+#peakPin {transition:opacity .16s}
+.axisHours {
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+  height:34px;
+  color:#38666b;
+  position:relative;
+  pointer-events:none;
+}
+.axisHours span {position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}
+.axisHours .picked {
+  font-weight:650;
+  border-radius:13px;
+  background:#0b716c;
+  color:white;
+  padding:1px 8px;
+  top:3px;
+}
+#boat {transform-box:fill-box;transform-origin:50% 85%}
+#tideMarker {transition:transform .16s var(--snap)}
+#tidalChart:active #tideMarker {transition-duration:.065s}
+.tideDetails {padding:6px 0;font-size:15px;line-height:1.75}
+.tideDetails b {color:var(--teal)}
+.tideDetails p {margin:0 0 12px}
+
+/* Course illustrations, title and relative activity. */
+.landing main {padding:30px 0 46px}
+.chooseHead {gap:14px;margin-bottom:20px}
+.chooseHead h2 {font-size:26px;letter-spacing:.035em}
+.chooseHead small,.rangeName {color:var(--secondary);font-size:16px}
+.rangeName {margin-left:auto}
+.ranges {
+  border-radius:25px;
+  display:flex;
+  position:relative;
+  padding:4px;
+  background:#e1eeee;
+  isolation:isolate;
+}
+.ranges::before {
+  content:"";
+  position:absolute;
+  left:4px;top:4px;bottom:4px;
+  width:calc(50% - 4px);
+  z-index:-1;
+  background:white;
+  box-shadow:0 2px 5px #1e666c1a;
+  border-radius:20px;
+  transition:transform .24s var(--snap);
+}
+.ranges:has([data-period="total"][aria-pressed="true"])::before {transform:translateX(100%)}
+.ranges button {font-size:16px;font-weight:500;width:74px;min-height:35px;border-radius:19px;color:var(--secondary)}
+.ranges button[aria-pressed=true] {font-weight:700;color:var(--teal)}
+.courseList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.course {
+  --fill:#12ac96;--shade:#007865;--hue:#d3f6ec;
+  display:grid;align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  column-gap:20px;
+  row-gap:12px;
+  padding:24px 26px 24px 16px;
+  min-height:164px;
+  border:1px solid var(--surface-line);
+  background:linear-gradient(107deg,color-mix(in srgb,var(--hue) 57%,white),white 56%);
+  border-radius:24px;
+  text-decoration:none;color:var(--ink);
+  box-shadow:var(--surface-shadow);
+  transition:transform .22s var(--snap),box-shadow .22s,border-color .2s;
+  touch-action:manipulation;
+}
+.course.network {--fill:#528ee8;--shade:#335fa5;--hue:#daeeff}
+.course.os {--fill:#9376d8;--shade:#7150b7;--hue:#ece2ff}
+.course.marx {--fill:#ec7767;--shade:#b3493a;--hue:#ffe3d8}
+.courseIcon {
+  display:block;
+  grid-row:1/3;
+  width:120px;
+  aspect-ratio:8 / 7;
+  background:center/contain no-repeat;
+  transform-origin:50% 75%;
+  transition:transform .35s var(--snap);
+}
+.web .courseIcon {background-image:url(./figures/course-web.webp)}
+.network .courseIcon {background-image:url(./figures/course-network.webp)}
+.os .courseIcon {background-image:url(./figures/course-os.webp)}
+.marx .courseIcon {background-image:url(./figures/course-marx.webp)}
+.courseLabel {align-self:end;display:block}
+.course strong {display:block;font-size:23px;line-height:1.4;letter-spacing:.008em}
+.course small {display:block;margin-top:5px;color:var(--secondary);font-size:16px}
+.openCourse {
+  display:grid;
+  place-items:center;
+  grid-row:1;grid-column:3;
+  width:35px;height:35px;
+  border-radius:50%;
+  color:var(--shade);
+  background:color-mix(in srgb,var(--hue) 70%,white);
+  transition:transform .2s var(--snap);
+}
+.openCourse svg {width:20px;height:20px;stroke-width:2.3}
+.courseVolume {grid-column:2/4;align-self:start;gap:12px;color:var(--shade);font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.courseVolume span {text-align:right;white-space:nowrap}
+.courseVolume b {font-size:15px;font-weight:500;line-height:1.3;color:var(--secondary)}
+.courseVolume b:not(:empty) {min-width:3.3em;text-align:right}
+.courseVolume i {flex:1;height:8px;border-radius:8px;overflow:hidden;background:color-mix(in srgb,var(--fill) 13%,white)}
+.courseVolume em {display:block;width:0;height:100%;border-radius:inherit;background:var(--fill);transition:width .45s var(--snap)}
+
+/* Quiet space for the question, with the sail marking the reading position. */
+.studyPage .hero {padding-bottom:var(--dock);background:linear-gradient(var(--sea) 0 84%,var(--page))}
+.studyPage .top:has(.tabs .active:not([data-act="practice"],[data-act="exam"]))::before,
+.studyPage:not([data-page="practice"],[data-page="taking"]) .top::before {background:var(--page)}
+.studyPage .paper-plane {right:36%;top:26%}
+.studyPage .glint-a {right:29.5%}
+.studyPage .glint-b {right:16%}
+.studyPage main {
+  position:relative;
+  margin:18px auto 48px;
+  padding:26px 38px 30px;
+  border-radius:24px;
+  background:var(--bg);
+  box-shadow:0 0 0 1px var(--surface-line),var(--surface-shadow);
+}
+.studyPage:is([data-page="practice"],[data-page="taking"]) main {margin-top:-13px}
+.studyPage[data-page="practice"] main:has(.typeTabs) {padding-top:0}
+.typeTabs.segments {
+  background:transparent;
+  border-radius:0;
+  padding:0;
+  margin:0 0 15px;
+  border-bottom:1px solid var(--rule);
+  gap:32px;
+}
+.typeTabs.segments button {
+  position:relative;
+  flex:none;
+  font-size:16px;
+  min-height:60px;
+  padding:0 4px;
+  font-weight:500;
+  gap:7px;
+}
+.typeTabs.segments button.chosen {box-shadow:none;color:var(--teal);font-weight:700;background:none}
+.typeTabs small {
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+  font-size:13px;
+  padding:1px 7px;
+  border-radius:9px;
+  background:var(--wash);
+}
+.typeTabs .chosen small {background:var(--tint);color:var(--teal)}
+.typeTabs button::after {
+  content:"";position:absolute;inset:auto 0 -1px;
+  height:3px;transform:scaleX(0);border-radius:4px;
+  background:var(--primary);transition:transform .22s var(--snap);
+}
+.typeTabs .chosen::after {transform:scaleX(1)}
+.meta {font-size:15px;gap:14px}
+.meta .index {color:var(--muted);font-size:15px}
+.meta .index b {font-size:23px;color:var(--ink)}
+.meta button {font-weight:500;gap:7px}
+.meta .saved {color:var(--star)}
+.meta .sep {background:var(--rule);opacity:1}
+.track {
+  position:relative;
+  height:5px;
+  background:var(--wash);
+  margin:17px 0 23px;
+  border-radius:7px;
+}
+.track i {display:block;width:var(--position);min-width:6px;height:100%;border-radius:7px;background:var(--primary)}
+.boatMarker {
+  position:absolute;
+  display:block;
+  left:var(--position);
+  width:25px;height:24px;
+  transform:translateX(-50%);
+  bottom:0;
+  background:url(./figures/sail.webp) center/contain no-repeat;
+}
+.studyPage main .stem {line-height:1.6;font-size:var(--title);font-weight:650}
+.studyPage .stem mark,.studyPage .analysis mark {
+  background:linear-gradient(transparent 44%,var(--marker) 44% 95%,transparent 95%);
+  padding:0;
+}
+.answers {gap:12px}
+.option {
+  position:relative;
+  border:1.5px solid var(--rule);
+  min-height:60px;
+  padding:12px 18px;
+  font-weight:450;
+  border-radius:14px;
+  gap:16px;
+  transition:border-color .18s,color .18s,background-color .15s,transform .17s var(--snap);
+}
+.option .letter {
+  background:var(--wash);color:var(--secondary);
+  border:1px solid transparent;
+  width:31px;height:31px;
+  transition:background-color .18s,color .18s;
+}
+.multiple .letter {border-radius:9px}
+.option.right,.option.picked {color:var(--teal);border-color:var(--teal);background:var(--tint)}
+.option.right .letter,.option.picked .letter {color:white;background:var(--primary)}
+.option.wrong .letter {color:white;background:#ce4853}
+.option:is(.wrong,.right) svg {width:23px;height:23px;stroke-width:2.4}
+.option.missed .letter {border-color:currentColor}
+.actionbar {margin-top:24px}
+.btn,.blank,input[type=search],select {border-radius:13px}
+.actionbar .btn {min-height:48px;gap:9px}
+.actionbar .reveal {font-weight:500}
+.btn.primary {
+  background:linear-gradient(180deg,#049889,#008274);
+  border:1px solid #008274;
+  box-shadow:0 3px 7px #0076671f;
+  color:white;
+}
+.dark .btn.primary {background:#087e73;border-color:#169d8d}
+.btn,.icon {transition:transform .15s var(--snap),box-shadow .14s,background .14s,color .14s}
+.analysis {
+  font-size:var(--size);
+  line-height:1.76;
+  margin-top:22px;
+  padding:18px 22px 16px;
+  overflow-wrap:anywhere;
+  background:var(--wash);
+  border-radius:16px;
+  border:1px solid var(--surface-line);
+}
+.analysis h3 {font-size:16px}
+.analysis .row>b {font-size:16px;font-weight:650}
+.analysis p {color:var(--ink);margin:8px 0}
+.analysis small {line-height:1.65;font-size:13px}
+.analysis:has(+.workings) {border-radius:16px 16px 0 0;border-bottom:0}
+.workings {
+  position:relative;
+  width:100%;
+  background:var(--wash);
+  border:1px solid var(--surface-line);
+  border-top:0;
+  border-radius:0 0 16px 16px;
+  padding:0 12px 12px;
+  margin:0 auto;
+}
+.workings::before {content:"";display:block;margin:0 9px 12px;border-top:1px dashed color-mix(in srgb,var(--muted) 28%,transparent)}
+.film-art,.film-note,.film-controls {max-width:536px;margin-inline:auto}
+.film-controls {padding:3px 4px 2px}
+.film-controls button:first-child {box-shadow:0 2px 4px #00796723}
+.film-note {padding-inline:4px}
+.film-note strong {font-weight:700}
+.film-time {font-size:13px}
+.film-controls input[type=range]::-webkit-slider-thumb {margin-top:-4.5px}
+.studyPage .entry {border-radius:0;padding-inline:3px}
+.collection .head {margin-top:0}
+.collection h2,.examHead h2 {font-size:24px}
+.collection .filter select,.collection .search input {border-radius:12px}
+.filter select,.filter input {background-color:var(--wash)}
+.filter select {cursor:pointer}
+.entry small {font-size:13px;line-height:1.7;color:var(--secondary)}
+.empty {padding-block:65px}
+.empty svg {color:var(--teal);width:44px;height:44px}
+.examList,.examSizes {border-color:var(--rule)}
+.examSizes .labels {background:var(--wash)}
+.examSizes .columns {padding-inline:14px}
+.examSizes button,.examList button {transition:background-color .16s}
+.numbers button {border-radius:10px;font-variant-numeric:tabular-nums}
+.numbers .here {outline:2px solid var(--teal);outline-offset:-2px}
+.segments:not(.typeTabs) {border-radius:13px}
+.segments:not(.typeTabs) button {border-radius:10px}
+.toast {border-radius:20px}
+dialog {border-radius:22px;box-shadow:0 22px 75px #11383e36}
+dialog::backdrop {background:rgb(8 53 58 / 32%);backdrop-filter:blur(4px)}
+dialog[open] {animation:surface-in .2s var(--snap)}
+.modalTop h2 {font-size:19px}
+.inside .menuItem>span:not(.spacer) {min-width:0;overflow-wrap:anywhere}
+.menuItem>svg:first-child {stroke-width:1.85}
+.modalFoot .btn,.menuItem {font-weight:550}
+.examList .menuItem>svg:first-child {border-radius:13px}
+.record {align-items:center}
+.scoreline {padding:6px 0}
+.scoreline strong {font-size:45px;letter-spacing:-.035em}
+.answerDetail[open] p {padding:10px 14px;border-radius:10px;background:var(--wash)}
+.answerDetail summary {line-height:1.7}
+
+@keyframes breeze {0%,100%{transform:translate(0,0)}50%{transform:translate(12px,-2px)}}
+@keyframes paper-flight {0%,100%{transform:translate(0,0) rotate(-1deg)}50%{transform:translate(-7px,-5px) rotate(3deg)}}
+@keyframes glimmer {0%,100%{transform:scale(.88);opacity:.75}50%{transform:scale(1.16);opacity:1}}
+@keyframes water {0%,100%{background-position-x:50%}50%{background-position-x:calc(50% + 24px)}}
+@keyframes on-water {0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(4deg) translateY(-1px)}}
+@keyframes rise {0%{opacity:0;transform:translateY(5px)}18%,69%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-12px)}}
+@keyframes surface-in {from{transform:translateY(9px);opacity:.45}to{transform:none;opacity:1}}
+@keyframes star-pop {0%{transform:scale(.75) rotate(-24deg)}55%{transform:scale(1.32) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+@keyframes draw-verdict {from{stroke-dasharray:40;stroke-dashoffset:40}to{stroke-dasharray:40;stroke-dashoffset:0}}
+@media(prefers-reduced-motion:no-preference){
+  .cloud {animation:breeze 12s ease-in-out infinite}
+  .cloud-side {animation-delay:-5s}
+  .cloud-far {animation-duration:14s;animation-delay:-3s}
+  .paper-plane {animation:paper-flight 5.6s ease-in-out infinite}
+  .twinkle {animation:glimmer 3.8s ease-in-out infinite}
+  .glint-b {animation-delay:-2.6s}
+  .wavelets {animation:water 14s ease-in-out infinite}
+  #boat {animation:on-water 4.5s ease-in-out infinite}
+  .justSaved svg {animation:star-pop .34s var(--snap)}
+  .justAnswered {animation:surface-in .22s var(--snap)}
+  .answers:has(~ .justAnswered) .option:is(.right,.wrong)>svg path {animation:draw-verdict .31s ease-out}
+}
+@media(hover:hover){
+  .logo[href]:hover img {transform:rotate(-8deg)}
+  .tools .icon:hover {background:var(--bg)}
+  .tools [data-act="settings"]:hover svg {transform:rotate(38deg)}
+  .tabs button:hover:not(.active),.hero .mode button:first-child:hover,.aboutTide:hover {background:rgb(255 255 255 / 44%)}
+  .dark .tabs button:hover:not(.active),.dark .hero .mode button:first-child:hover {background:#ffffff22}
+  .course:hover {transform:translateY(-3px);border-color:color-mix(in srgb,var(--fill) 45%,white);box-shadow:0 12px 25px -12px color-mix(in srgb,var(--fill) 34%,transparent)}
+  .course:hover .courseIcon {transform:translateY(-3px) rotate(3deg)}
+  .course:hover .openCourse {transform:translateX(3px)}
+  .option:not(:disabled):not(.picked):hover {border-color:color-mix(in srgb,var(--primary) 68%,var(--rule));background:color-mix(in srgb,var(--tint) 56%,var(--bg))}
+  .option:not(:disabled):not(.picked):hover .letter {background:var(--bg);color:var(--teal);border-color:var(--teal)}
+  .btn.primary:not(:disabled):hover {background:#007d70;box-shadow:0 4px 12px #0087792e}
+  .examSizes button:hover,.numbers button:not(.right,.wrong):hover {background:var(--tint)}
+}
+.btn:active:not(:disabled),.option:active:not(:disabled),.course:active {transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .islandSum[data-gain]::after {display:none}
+}
+
+/* Container widths follow the user's stored page zoom. */
+@container(max-width:1100px) {
+  .course {column-gap:14px;padding:20px 21px 20px 13px}
+  .courseIcon {width:106px}
+  .course strong {font-size:21px}
+  .coast .cloud-side {display:none}
+  .cloud-near {right:-8%}
+  .landing .hero #hero {padding-left:18px}
+  .studyPage .top {max-width:var(--rail)}
+  .tabs {gap:0}
+  .tabs button {padding-inline:13px}
+}
+@container(max-width:935px){
+  .landing .hero {--sky:224px}
+  .landing .top {height:78px}
+  .landing .hero p {font-size:17px;gap:11px}
+  .islandSum b {font-size:60px}
+  .landing .hero h1 {font-size:19px}
+  .landing .hero #hero {padding-left:4px}
+  .glint-a {right:32%;top:15%}
+  .course {min-height:144px;column-gap:10px;padding-inline:10px 17px}
+  .courseIcon {width:88px}
+  .course small {font-size:14px}
+  .course strong {font-size:19px}
+  .openCourse {width:29px;height:29px}
+  .courseVolume {gap:11px;font-size:15px}
+  .tabs button {font-size:15px;padding-inline:10px;gap:5px}
+  .studyPage main {padding-inline:28px}
+  .studyPage .hero {--sky:142px}
+  .studyPage .hero h1 {font-size:29px}
+}
+@container(max-width:825px){
+  .tabs button svg,.tabs .wide {display:none}
+  .tabs button {padding-inline:13px}
+  .tools .icon {width:36px;height:36px}
+  .landing .courseList {grid-template-columns:1fr;gap:15px}
+  .course {grid-template-columns:auto minmax(0,1fr) auto auto;gap:18px;min-height:110px;border-radius:20px;padding:13px 22px 13px 14px}
+  .courseIcon {grid-row:1;width:92px}
+  .course strong {font-size:21px}
+  .course small {font-size:16px}
+  .courseLabel {align-self:center}
+  .courseVolume {grid-column:3;align-self:center;flex-direction:column;align-items:flex-end;gap:4px;font-size:17px;min-width:104px}
+  .courseVolume span {order:-1}
+  .courseVolume i {width:100%;height:6px;flex:none}
+  .courseVolume b {font-size:14px}
+  .openCourse {grid-column:4}
+  #seaPlot {height:158px}
+  .studyPage .paper-plane {right:40%}
+  .studyPage .hero #hero {padding-left:10px}
+  .studyPage .hero .heading .paper {padding-inline:9px;gap:4px;font-size:14px}
+  .hero .heading {gap:10px}
+}
+@container(max-width:705px){
+  .studyPage .top {gap:4px;height:62px}
+  .studyPage .top .logo {font-size:19px;gap:5px}
+  .studyPage .logo img {width:34px}
+  .tabs button {padding-inline:10px}
+  .tabs {position:static;transform:none;flex:1;justify-content:center}
+  .hero .heading {gap:7px}
+  .studyPage .little-island,.landing .little-island {width:49%;right:-3%}
+  .studyPage .hero h1 {font-size:26px}
+  .glint-a,.studyPage .glint-a {right:33%;top:14%}
+  .glint-b,.studyPage .glint-b {right:11%;top:39%}
+  .cloud-far {top:11%;width:12%}
+  .cloud-near {right:-14%}
+  .landing .hero {--sky:203px}
+  .landing .hero h1 {font-size:18px}
+  .landing .hero p {font-size:16px}
+  .islandSum b {font-size:54px}
+  .islandSum {gap:8px;font-size:19px}
+  .chooseHead small {display:none}
+  .chooseHead h2 {font-size:23px}
+  .chooseHead {gap:10px}
+  .landing .tools {gap:10px}
+  .courseVolume {min-width:90px}
+  .studyPage .hero .heading .paper {font-size:13px;padding:0 8px;height:31px}
+  .studyPage .paper-plane {right:38%;width:14%;top:14%}
+  .hero .mode button:first-child {font-size:14px;height:33px}
+  .studyPage main {padding-inline:22px}
+}
+@container(max-width:580px){
+  .landing .wrap {--gap:21px}
+  .landing .top {height:73px}
+  .landing .top .logo {font-size:24px;gap:6px}
+  .landing .logo img {width:43px}
+  .landing .tools .ashore {height:39px;font-size:15px;padding-inline:15px}
+  .landing .tools .icon {width:40px;height:40px}
+  .landing .hero {--sky:clamp(159px,38cqw,202px)}
+  .landing .hero #hero {gap:4px;padding:0 0 10% 2px}
+  .landing .hero p {gap:9px;margin-top:4px;font-size:15px}
+  .landing .hero p i {height:13px}
+  .islandSum {font-size:17px}
+  .islandSum b {font-size:clamp(39px,10.6cqw,53px)}
+  .islandSum[data-gain]::after {font-size:13px;padding-inline:5px}
+  .aboutTide {width:25px;height:25px}
+  .aboutTide svg {width:17px;height:17px}
+  .landing .little-island {width:52%;right:-5%}
+  .landing .glint-a {top:18%;right:31%}
+  .glint-b,.studyPage .glint-b {right:10%}
+  .paper-plane,.studyPage .paper-plane {width:14%;right:37%;top:20%}
+  .swellHead {gap:8px;padding:10px 0 0}
+  .swellHead h2 {font-size:17px;gap:7px}
+  .swellHead svg {width:21px;height:21px}
+  .swellHead small,.swellHead output {font-size:15px}
+  .swellHead b {font-size:17px}
+  #seaPlot {height:141px}
+  .tideLevels {font-size:13px}
+  #tidePeak {font-size:14px;line-height:25px;padding-inline:9px}
+  .axisHours {height:30px;font-size:14px}
+  .landing main {padding-block:24px 34px}
+  .chooseHead {margin-bottom:14px}
+  .ranges button {min-height:32px;width:58px;font-size:15px}
+  .rangeName {font-size:15px}
+  .landing .courseList {gap:14px}
+  .course {gap:10px;min-height:108px;padding:12px 15px 12px 9px}
+  .course strong {font-size:20px}
+  .course small {font-size:15px;line-height:1.5}
+  .courseIcon {width:84px}
+  .courseVolume {font-size:15px;min-width:68px}
+  .openCourse {background:transparent;width:21px}
+  .studyPage .top {height:58px;gap:6px}
+  .tools .moon {display:none}
+  .studyPage .tools {margin-right:0}
+  .studyPage .tools .icon {width:33px;height:33px;border:none;background:transparent}
+  .studyPage .top .logo {font-size:18px;gap:4px}
+  .studyPage .logo img {width:31px}
+  .tabs {justify-content:space-evenly}
+  .tabs button {padding-inline:8px;min-height:32px;font-size:14px}
+  .studyPage .hero {--sky:clamp(104px,29cqw,134px);--dock:24px}
+  .studyPage .hero #hero {gap:5px;padding-left:4px;padding-bottom:calc(var(--sky)*.17)}
+  .studyPage .hero h1 {font-size:clamp(18px,5.7cqw,24px)}
+  .studyPage .hero .heading .paper {font-size:12px;height:27px;gap:2px;padding-inline:7px}
+  .studyPage .hero .heading .paper .tiny {width:12px}
+  .hero .mode {font-size:13px;gap:9px}
+  .hero .mode button:first-child {font-size:13px;height:31px;gap:4px;padding-inline:10px}
+  .hero .mode .timer {min-width:0;gap:4px;height:31px}
+  .hero .mode svg {width:15px;height:15px}
+  .hero .mode .tiny {width:13px;height:13px}
+  .studyPage .little-island {width:48%;right:-4.5%}
+  .studyPage .paper-plane {top:12%;right:35%}
+  .studyPage .glint-a {right:30.5%;top:13%}
+  .studyPage .hero:has(.paper) .paper-plane {display:none}
+  .studyPage .hero:has(.paper) .little-island {width:42%;right:-5%}
+  .studyPage .hero .cloud-far {top:0;right:46%;height:11%}
+  .studyPage .heading:has(.paper) h1 {font-size:clamp(16px,5.1cqw,23px)}
+  .studyPage .heading:has(.paper) {gap:5px}
+  .typeTabs.segments {gap:8px;justify-content:space-between;margin-bottom:8px}
+  .typeTabs.segments button {font-size:15px;min-height:50px;gap:5px}
+  .typeTabs small {font-size:12px;padding:1px 5px}
+  .meta,.meta .index {font-size:14px;gap:9px}
+  .meta .index b {font-size:20px}
+  .meta button {gap:5px}
+  .track {height:4px;margin:15px 0 17px}
+  .boatMarker {width:21px;height:20px}
+  .studyPage main .stem {font-size:var(--title);line-height:1.55;margin-bottom:17px}
+  .answers {gap:10px}
+  .option {padding:10px 13px;gap:12px;min-height:55px;border-radius:13px}
+  .option .letter {width:29px;height:29px;font-size:15px}
+  .analysis {margin-top:16px;padding:14px 14px 13px;line-height:1.72}
+  .analysis .row {gap:6px}
+  .analysis .row>b,.analysis h3 {font-size:15px}
+  .analysis small {font-size:12px}
+  .workings {padding-inline:6px;padding-bottom:8px}
+  .workings::before {margin-bottom:7px}
+  .film-note {font-size:14px}
+  .film-controls {padding-inline:8px}
+  .collection h2,.examHead h2 {font-size:22px}
+  .examSizes .columns {padding-inline:6px}
+}
+@media(max-width:600px){
+  body.studyPage {
+    display:flex;
+    flex-direction:column;
+    min-height:calc(100dvh / var(--page-scale));
+    padding-bottom:0;
+  }
+  .studyPage .top {margin-block:0}
+  body.studyPage:has(.examInfo) .hero {height:auto}
+  .studyPage main {
+    flex:1 0 auto;
+    width:100%;
+    padding:18px var(--gap) calc(96px + env(safe-area-inset-bottom));
+    margin-bottom:0;
+    border-radius:22px 22px 0 0;
+  }
+  .studyPage:is([data-page="practice"],[data-page="taking"]) main {margin-top:-16px}
+  .studyPage:not([data-page="practice"],[data-page="taking"]) main {margin-top:4px;padding-bottom:34px}
+  .actionbar {
+    background:color-mix(in srgb,var(--bg) 96%,transparent);
+    backdrop-filter:blur(10px);
+    margin:0;
+    padding-block:10px calc(10px + env(safe-area-inset-bottom));
+    box-shadow:0 -4px 12px #12455006;
+  }
+  .actionbar .btn {min-height:46px;gap:4px;padding-inline:3px}
+  .actionbar .btn.reveal {background:transparent}
+  dialog {border-radius:22px 22px 0 0}
+  dialog[open] .inside {padding-inline:19px}
+}
+@container(max-width:450px){
+  .landing .wrap {--gap:17px}
+  .landing .top {height:64px}
+  .landing .hero p {font-size:14px;gap:7px}
+  .landing .hero h1 {font-size:16px}
+  .landing .hero #hero {padding:0 0 9% 0}
+  .landing .tools .icon {width:37px;height:37px}
+  .landing .tools .ashore {font-size:14px;height:36px}
+  .landing .tools {gap:8px}
+  .landing .top .logo {font-size:21px}
+  .landing .logo img {width:39px}
+  .chooseHead h2 {font-size:20px}
+  .rangeName,.ranges button {font-size:14px}
+  .swellHead h2 {font-size:16px}
+  .swellHead small,.swellHead output {font-size:14px}
+  .axisHours {font-size:13px}
+  .ranges button {width:52px}
+  .course {min-height:96px;padding:11px 14px 11px 7px;grid-template-columns:auto minmax(0,1fr) auto}
+  .courseIcon {width:76px}
+  .course strong {font-size:18px}
+  .course small {font-size:14px}
+  .openCourse {display:none}
+  .courseVolume {min-width:60px}
+  .tabs button {padding-inline:7px;font-size:14px}
+  .studyPage .top {gap:2px}
+  .studyPage .top .logo {font-size:17px;gap:3px}
+  .studyPage .tools {margin-right:-4px}
+  .studyPage .logo img {width:29px}
+  .studyPage .hero .mode {gap:7px}
+  .studyPage .hero h1 {font-size:clamp(17px,5.5cqw,23px)}
+}
+@container(max-width:378px){
+  .landing .hero {--sky:143px}
+  .landing .hero p {font-size:13px;gap:5px}
+  .landing .hero h1 {font-size:15px}
+  .landing .wrap {--gap:14px}
+  .swellHead small {display:none}
+  .course {gap:8px;min-height:89px}
+  .courseIcon {width:60px}
+  .course strong {font-size:17px}
+  .course small {font-size:12px}
+  .courseVolume {min-width:50px;font-size:13px}
+  .courseVolume b {font-size:12px}
+  .rangeName {display:none}
+  .ranges {margin-left:auto}
+  .studyPage .top .logo {font-size:0;gap:0}
+  .studyPage .logo img {width:32px}
+  .studyPage .top {height:53px}
+  .tabs button {padding-inline:6px;font-size:14px}
+  .typeTabs.segments button {font-size:14px;gap:4px}
+  .typeTabs.segments {gap:3px}
+  .typeTabs.segments button small {font-size:12px}
+  .studyPage main .stem {font-size:clamp(calc(var(--title) - 1px),5.95cqw,var(--title))}
+  .option {gap:10px;padding-inline:11px}
+  .actionbar .btn {font-size:14px;gap:2px}
+  .studyPage .heading:has(.paper) h1 {font-size:16px}
+  .heading .paper {padding-inline:5px}
+  .hero .mode button:first-child {font-size:12px;gap:3px;padding-inline:8px}
+  .meta {gap:7px}
+  .meta .sep {display:none}
+  .meta .index b {font-size:18px}
+  .meta button {gap:4px}
+  .analysis .row>b {font-size:14px}
+  .collection h2,.examHead h2 {font-size:20px}
+  .islandSum[data-gain]::after {display:none}
+}
+@container(max-width:332px){
+  .studyPage .wrap {--gap:12px}
+  .studyPage .hero .heading {white-space:nowrap}
+  .studyPage .hero h1 {font-size:16px}
+  .studyPage .hero .heading .paper {font-size:11px;padding-inline:5px}
+  .studyPage .hero .mode svg:not(.tiny) {display:none}
+  .studyPage .hero .mode {gap:6px;font-size:12px}
+  .studyPage .hero {--sky:103px}
+  .tabs button {font-size:13px;padding-inline:4px;min-width:28px}
+  .studyPage .logo img {width:28px}
+  .studyPage .tools .icon {width:30px}
+  .meta .tag {font-size:12px;padding-inline:5px}
+  .meta {gap:5px}
+  .meta button,.meta .index {font-size:13px}
+  .meta .index b {font-size:17px}
+  .meta button svg {width:16px}
+  .actionbar .btn,.actionbar .reveal {font-size:13px}
+  .actionbar .btn svg {display:none}
+  .studyPage main .stem {font-size:calc(var(--title) - 2px)}
+  .studyPage .answers .option {font-size:calc(var(--size) - 1px)}
+  .landing .hero {--sky:137px}
+  .landing .hero p {flex-direction:column;align-items:flex-start;gap:2px}
+  .landing .hero p i {display:none}
+  .landing .hero #hero {gap:2px;padding-bottom:8%}
+  .landing .hero h1 {font-size:14px}
+  .landing .islandSum b {font-size:32px}
+  .landing .course {padding:10px 11px;gap:7px}
+  .courseIcon {width:49px}
+  .courseVolume {min-width:43px}
+  .course strong {font-size:15px}
+  .course small {font-size:12px}
+  .openCourse,.swellHead h2 svg {display:none}
+  .swellHead h2,.swellHead b,.swellHead output {font-size:13px}
+  .landing .top .logo {font-size:18px}
+  .landing .logo img {width:31px}
+  .landing .tools .ashore {font-size:12px;padding-inline:9px}
+  .landing .tools .icon {width:32px;height:32px}
+  .landing .tools .icon svg {width:18px;height:18px}
+}
+@container(max-width:290px){
+  .landing .top {gap:4px}
+  .landing .tools {gap:5px}
+  .landing .top .logo {gap:3px;font-size:16px}
+  .landing .logo img {width:25px}
+  .landing .tools .ashore {gap:6px;padding-inline:7px}
+  .landing .paper-plane,.landing .cloud-far {display:none}
+  .landing .courseIcon {display:none}
+  .landing .course {grid-template-columns:1fr auto}
+  .landing .courseVolume {grid-column:2}
+  .studyPage .logo img {width:23px}
+  .tabs button {font-size:12px;padding-inline:3px}
+  .typeTabs.segments button {font-size:13px;padding-inline:1px}
+  .studyPage .hero .heading:has(.paper) h1 {font-size:14px}
+  .studyPage .hero .heading:has(.paper) {gap:2px}
+  .studyPage .hero .heading .paper {padding-inline:3px}
+  .studyPage .hero .heading .paper .tiny {display:none}
+  .studyPage .hero .little-island {width:41%}
+  .studyPage .hero:has(.paper) .little-island {width:36%;right:-6%}
+  .studyPage .paper-plane,.studyPage .twinkle {display:none}
+  .meta .tag {padding-inline:3px}
+  .meta button:not(.saved) svg {display:none}
+  .studyPage .actionbar .btn {font-size:12px}
+  .examSizes .columns {padding-inline:0}
+}
+@media(max-height:740px){
+  .studyPage .top {height:55px}
+  .studyPage .hero {--sky:118px;--dock:23px}
+  .studyPage .hero h1 {font-size:clamp(17px,5.35cqw,26px)}
+  .studyPage .hero #hero {gap:5px}
+  .studyPage .typeTabs.segments button {min-height:46px}
+  .studyPage .typeTabs.segments {margin-bottom:6px}
+  .track {margin:14px 0 15px}
+  .studyPage main .stem {margin-bottom:14px}
+  .answers {gap:9px}
+  .option {min-height:50px;padding-block:8px}
+  .actionbar {margin-top:19px}
+  .landing .top {height:68px}
+  .landing .hero {--sky:clamp(147px,34cqw,225px)}
+  #seaPlot {height:132px}
+  .landing main {padding-top:19px}
+}
+@media(max-height:740px) and (max-width:600px){
+  .actionbar {margin-top:0}
+  .studyPage .hero {--sky:105px}
+  .studyPage .hero .heading:has(.paper) h1 {font-size:16px}
+}
+@media(max-height:540px){
+  .studyPage .top {height:48px}
+  .studyPage .hero {--sky:96px}
+  .studyPage .hero #hero {gap:2px}
+  .studyPage .hero h1 {font-size:18px}
+}

@@ -15,7 +15,15 @@ window.studyMovie = (() => {
    const barb=off=>line(x2,y2,x2-7*Math.cos(a+off),y2-7*Math.sin(a+off),color,w);
    return line(x1,y1,x2,y2,color,w)+barb(.5)+barb(-.5);
  };
- const tools={txt,rect,line,dot,arrow,clamp,ease,lerp};
+ // Draw the distance already covered. A stationary trail remains behind its tip.
+ const trace=(x,y,X,Y,f,color=teal,width=2.5)=>{
+   const px=lerp(x,X,clamp(f)),py=lerp(y,Y,clamp(f));
+   return line(x,y,px,py,color,width)+fade(.18,dot(px,py,5.8,color))+dot(px,py,2.8,color);
+ };
+ const focus=(x,y,w,h,color=teal,r=6)=>
+   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" stroke="${color}" stroke-width="1.8" fill="${color}" fill-opacity=".08"/>`;
+ const fade=(a,body)=>a<=0?'':a>=1?body:`<g opacity="${a}">${body}</g>`;
+ const tools={txt,rect,line,dot,arrow,clamp,ease,lerp,trace,focus,fade};
  function filmFor(course,id){
    if(course==='network')return networkFilm;
    if(course==='marx')return marxFilm;
@@ -24,22 +32,29 @@ window.studyMovie = (() => {
  }
  function attach(host,course,id,lesson,icon){
    const film=filmFor(course,id);
-   const {title,duration:length}=lesson;
+   const {title,duration}=lesson;
+   const length=duration+1600;
+   let cue='',lastCue='',lastGraphic='';
+   const drawing={...tools,explain(message){cue=message}};
    const fmt=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
    const control=(cmd,content,name)=>`<button type="button" data-movie="${cmd}" aria-label="${name}" title="${name}">${content}</button>`;
    host.innerHTML=`<svg viewBox="0 0 360 168" role="img" aria-label="${esc(title)}动画" class="film-art"></svg>
+     <figcaption class="film-note" aria-live="polite" aria-atomic="true"></figcaption>
      <div class="film-controls">
        ${control('toggle',icon('Pause'),'暂停')}
-       <input type="range" aria-label="动画进度" min="0" max="${length}" value="0" step="100">
+       <input type="range" aria-label="动画进度" min="0" max="${length}" value="0" step="50">
        <span class="film-time"></span>
        ${control('replay',icon('RotateCcw'),'从头播放')}
      </div>
    `;
    const get=selector=>host.querySelector(selector);
    const surface=get('.film-art'), seek=get('input'), time=get('.film-time');
+   const note=get('.film-note');
+   const sheet=document.getElementById('sheet');
    const toggle=get('[data-movie="toggle"]');
    let elapsed=0, frame=0, previous=null, painted=-1;
-   let running=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+   let running=!reduce.matches;
    let inView=false, disposed=false, held=false;
    function sync(){
      const done=elapsed>=length, name=done?'重新播放':running?'暂停':'继续播放';
@@ -48,7 +63,18 @@ window.studyMovie = (() => {
    }
    function draw(){
      if(painted!==elapsed){
-       surface.innerHTML=film(id,elapsed/length,tools);
+       // Derive the diagram and the reason from the same instant, even on rewind.
+       const progress=clamp((elapsed-350)/duration);
+       const graphic=film(id,progress,drawing);
+       if(graphic!==lastGraphic){
+         surface.innerHTML=graphic;
+         lastGraphic=graphic;
+       }
+       if(cue!==lastCue){
+         const message=esc(cue).split('*').map((part,i)=>i%2?`<strong>${part}</strong>`:part).join('');
+         note.innerHTML=`<span>${message}</span>`;
+         lastCue=cue;
+       }
        painted=elapsed;
      }
      const seconds=fmt(elapsed)+' / '+fmt(length);
@@ -56,15 +82,15 @@ window.studyMovie = (() => {
        time.textContent=seconds;
        seek.setAttribute('aria-valuetext',seconds);
      }
-     seek.value=Math.round(elapsed);
+     if(!held)seek.value=Math.round(elapsed);
      seek.style.setProperty('--played',(elapsed/length*100)+'%');
    }
    function tick(now){
      frame=0;
      if(disposed||!host.isConnected||!running||document.hidden||!inView||held)return;
      if(previous===null)previous=now;
-     if(now-previous>=1000/30-1){
-       if(!document.querySelector('dialog[open]')){
+     if(now-previous>=1000/60-1){
+       if(!sheet?.open){
          elapsed=Math.min(length,elapsed+Math.min(150,now-previous));
          draw();
        }
@@ -83,6 +109,11 @@ window.studyMovie = (() => {
      else running=!running;
      sync();schedule();
    }
+   function motionPreference(){
+     if(reduce.matches&&running) command('toggle');
+   }
+   draw();
+   sync();
    host.querySelectorAll('[data-movie]').forEach(b=>b.onclick=()=>command(b.dataset.movie));
    seek.addEventListener('pointerdown',()=>{held=true;schedule()});
    function release(){
@@ -101,12 +132,13 @@ window.studyMovie = (() => {
    },{threshold:[0,.25,.5,.65,.75,.8,1]});
    observer.observe(surface);
    document.addEventListener('visibilitychange',schedule);
-   draw();sync();
+   reduce.addEventListener('change',motionPreference);
    return {host,id,destroy(){
      disposed=true;
      schedule();
      observer.disconnect();
      document.removeEventListener('visibilitychange',schedule);
+     reduce.removeEventListener('change',motionPreference);
      window.removeEventListener('pointerup',release);
      window.removeEventListener('pointercancel',release);
      window.removeEventListener('blur',release);

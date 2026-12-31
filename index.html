@@ -348,9 +348,14 @@ mark.topic{--marker:#ccf5e9;--word:#066a62;--stroke:#7edac7}
 mark.limit{--marker:#ffedbd;--word:#924805;--stroke:#f1be55;white-space:nowrap}
 .dark mark.topic{--marker:#184f47;--word:#9ff6e2;--stroke:#348677}
 .dark mark.limit{--marker:#58401e;--word:#ffe7a1;--stroke:#ab7e35}
-.workings{margin:16px auto 0;width:min(100%,570px);overflow:hidden;background:var(--wash);border-radius:12px;break-inside:avoid}
+.workings{margin:16px auto 0;padding-top:6px;width:min(100%,570px);overflow:hidden;background:var(--wash);border-radius:12px;break-inside:avoid}
 .workings:empty{display:none}
 .film-art{display:block;width:100%;height:auto;aspect-ratio:360/168;overflow:hidden;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.film-art text{user-select:none}
+.film-note{padding:2px 12px;min-height:3.1em;display:flex;flex-direction:column;justify-content:center;text-align:center;color:var(--secondary);font-size:15px;line-height:1.5;text-wrap:balance;overflow-wrap:anywhere}
+.film-note strong{color:var(--teal);font-weight:700}
+.film-note:empty{display:none}
+@container(max-width:380px){.film-note{font-size:14px}}
 .film-controls{display:flex;align-items:center;gap:10px;color:var(--secondary);padding:3px 10px 8px;font-size:13px}
 .film-controls button{color:inherit;width:32px;height:34px;border-radius:50%;flex:none}
 .film-controls button:first-child{color:white;background:var(--primary);height:32px}
@@ -794,14 +799,14 @@ function showStudy(){
 function loadStudy(){
  const scenes={network:['net-film'],os:['ram-film','cpu-film'],marx:['marx-film']};
  if(!Object.hasOwn(scenes,course))return;
- const get=name=>requestScript('./study/'+name+'.js');
+ const get=name=>requestScript('./study/'+name+'.js?v=20261231.2');
  get(course).then(showStudy).catch(()=>{});
  Promise.all(['player',...scenes[course]].map(get)).then(()=>{filmsLoaded=true;showStudy()}).catch(()=>{});
 }
 
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
- if(activeFilm&&(!show||activeFilm.id!==id))disposeFilm();
+ if(activeFilm&&(!answered||reading||activeFilm.id!==id))disposeFilm();
  const selected=answers[id],star=!!state.star[id],last=pos===ids.length-1;
  const multi=multiple(q),value=selected??drafts[id]??'';
  const body=q.o.length?options(q,value,show):`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;

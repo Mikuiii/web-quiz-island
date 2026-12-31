@@ -343,27 +343,6 @@ dialog:not(:has(#pageZoom,.fullFigure)){max-width:calc(100vw / var(--page-scale)
  .ranges{margin-left:auto}
  .landing .course{grid-template-columns:1fr auto}
 }
-.stem mark,.analysis mark{padding:.03em 0;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;background:linear-gradient(transparent 14%,var(--marker) 14% 90%,var(--stroke) 90% 96%,transparent 96%);color:var(--word);font-weight:inherit}
-mark.topic{--marker:#ccf5e9;--word:#066a62;--stroke:#7edac7}
-mark.limit{--marker:#ffedbd;--word:#924805;--stroke:#f1be55;white-space:nowrap}
-.dark mark.topic{--marker:#184f47;--word:#9ff6e2;--stroke:#348677}
-.dark mark.limit{--marker:#58401e;--word:#ffe7a1;--stroke:#ab7e35}
-.workings{margin:16px auto 0;width:min(100%,570px);overflow:hidden;background:var(--wash);border-radius:12px;break-inside:avoid}
-.workings:empty{display:none}
-.film-art{display:block;width:100%;height:auto;aspect-ratio:360/168;overflow:hidden;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
-.film-controls{display:flex;align-items:center;gap:10px;color:var(--secondary);padding:3px 10px 8px;font-size:13px}
-.film-controls button{color:inherit;width:32px;height:34px;border-radius:50%;flex:none}
-.film-controls button:first-child{color:white;background:var(--primary);height:32px}
-.film-controls button:first-child svg{fill:currentColor;stroke-width:1.5}
-.film-controls svg{width:17px;height:17px}
-.film-controls input[type=range]{padding:0;appearance:none;border:none;flex:1;min-width:36px;width:0;height:32px;margin:0 2px;background:transparent;accent-color:var(--primary);cursor:pointer}
-.film-controls input::-webkit-slider-runnable-track{height:5px;border-radius:6px;background:linear-gradient(to right,var(--primary) var(--played),var(--rule) var(--played))}
-.film-controls input::-webkit-slider-thumb{appearance:none;height:14px;width:14px;margin-top:-4.5px;background:var(--primary);border:2px solid var(--bg);border-radius:50%;box-shadow:0 0 0 1px var(--teal)}
-.film-controls input::-moz-range-track{height:5px;border-radius:6px;background:linear-gradient(to right,var(--primary) var(--played),var(--rule) var(--played))}
-.film-controls input::-moz-range-thumb{background:var(--teal);border:2px solid var(--bg);border-radius:50%}
-.film-time{font-variant-numeric:tabular-nums;white-space:nowrap}
-@container(max-width:380px){.film-controls{gap:5px}}
-@container(max-width:300px){.film-time{display:none}}
 </style>
 <header class="wrap top row"><a class="logo" href="?" aria-label="刷题岛，返回选课页" title="返回选课页"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12 20 3l18 9-18 9Z" fill="currentColor"/><path d="M8 19v8q12 10 24 0v-8M37 13v12"/><path d="M14 12l4 3 8-6" stroke="white"/></svg>刷题岛</a><nav id="tabs" class="tabs"></nav><div id="tools" class="tools row"></div></header>
 <section class="hero"><div class="wrap" id="hero"></div></section>
@@ -625,7 +604,6 @@ function theme(){
  $('tools').innerHTML=tool('dark',state.dark?'Sun':'Moon',state.dark?'浅色模式':'深色模式','moon')+tool('settings','Settings','练习设置');
 }
 function render(){
- if(page!=='practice')disposeFilm();
  const active=['taking','result'].includes(page)?'exam':page;
  theme();$('tabs').innerHTML=Object.entries(tabs).map(([k,[ic,n]])=>btn(k,icon(ic)+n+(k==='errors'?'<span class="wide" style="margin-left:-7px">本</span>':''),active===k?'active':'',active===k?'aria-current="page"':'')).join('');
  document.querySelector('.hero').style.display=['practice','taking'].includes(page)?'':'none';
@@ -736,72 +714,8 @@ function options(x,selected,show=false){
   return btn((taking?'pick:':'choose:')+letter,`<span class="letter">${letter}</span><span class="value">${esc(text)}</span>${badge}`,'option '+mark,show?'disabled':`aria-pressed="${on}"`);
  }).join('');
 }
-let activeFilm=null,filmsLoaded=false;
-function disposeFilm(){
- activeFilm?.destroy();
- activeFilm=null;
-}
-// Decorate existing text nodes after rendering. Never redraw inputs, options or an exam.
-function markStudyWords(node,words,qualifiers){
- if(!node||node.querySelector('mark'))return;
- const text=node.textContent;
- const ranges=[];
- if(qualifiers){
-  const limits=/不正确|不属于|不可能|不包括|不符合|不具备|不能|不是|不需要|不适合|不允许|错误的|有误的|无法|最多|最少|至少|至多|最大|最小|最短|最长|只有|只能|必须|一定会|必然|唯一|一律|不超过|初始值/g;
-  for(const m of text.matchAll(limits))ranges.push([m.index,m.index+m[0].length,'limit']);
- }
- for(const w of words){
-  const at=text.indexOf(w);
-  if(w&&at>=0)ranges.push([at,at+w.length,'topic']);
- }
- if(!ranges.length)return;
- const points=[...new Set([0,text.length,...ranges.flatMap(r=>r.slice(0,2))])].sort((a,b)=>a-b);
- node.innerHTML=points.slice(1).map((end,n)=>{
-   const begin=points[n],style=ranges.find(([i,j])=>begin>=i&&end<=j)?.[2];
-   const value=esc(text.slice(begin,end));
-   return style?`<mark class="${style}">${value}</mark>`:value;
- }).join('');
-}
-function showStudy(){
- if(!byType||page!=='practice'||!window.studyData)return;
- const answered=session?.answers?.[id]!=null, reading=state.mode==='read';
- const words=window.studyData.cues[id];
- if(!words)return;
- app.querySelectorAll('.stem').forEach(node=>markStudyWords(node,words,true));
- const explanation=app.querySelector('.analysis');
- if(!explanation)return;
- const detail=explanation.querySelector('p:last-of-type');
- if(q.e&&detail?.textContent===q.e){
-  const solutions=q.o.length?[...q.a].map(c=>q.o[letters.indexOf(c)]):[q.a];
-  const terms=solutions.filter(v=>v.length>=2&&v.length<=14&&!['正确','错误'].includes(v));
-  markStudyWords(detail,[...terms,...words],false);
- }
- if(!answered||reading)return;
- const lesson=window.studyData.lessons[id];
- if(!lesson||!filmsLoaded)return;
- // A favourite or timer change redraws the question. Keep the playhead in place.
- if(activeFilm){
-  if(!activeFilm.host.isConnected)explanation.after(activeFilm.host);
-  return;
- }
- const host=document.createElement('figure');
- host.className='workings';
- host.setAttribute('aria-label',lesson.title+'演示');
- explanation.after(host);
- try{activeFilm=window.studyMovie.attach(host,course,id,lesson,icon)}
- catch(error){host.remove();console.warn('Animation unavailable',error)}
-}
-function loadStudy(){
- const scenes={network:['net-film'],os:['ram-film','cpu-film'],marx:['marx-film']};
- if(!Object.hasOwn(scenes,course))return;
- const get=name=>requestScript('./study/'+name+'.js');
- get(course).then(showStudy).catch(()=>{});
- Promise.all(['player',...scenes[course]].map(get)).then(()=>{filmsLoaded=true;showStudy()}).catch(()=>{});
-}
-
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
- if(activeFilm&&(!show||activeFilm.id!==id))disposeFilm();
  const selected=answers[id],star=!!state.star[id],last=pos===ids.length-1;
  const multi=multiple(q),value=selected??drafts[id]??'';
  const body=q.o.length?options(q,value,show):`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;
@@ -815,7 +729,6 @@ function draw(){
  ${q.accept&&state.mode==='cloze'?`<div class="blankTools">${!answered?btn('swapBlank',icon('RefreshCw')+'换个问法'):''}${gap}${btn('newRound',icon('Shuffle')+'换一轮')}</div>`:''}
  ${show?analysis(answered):''}
  <div class="actionbar">${btn('prev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')}${center}${forward}</div>`;
- showStudy();
 }
 function analysis(answered){
  const right=verdict(id)==='right',title=!answered?'答案解析':right?'回答正确':'回答错误';
@@ -852,14 +765,6 @@ function showFeedback(){
   if(!el)return;
   const bar=document.querySelector('.actionbar');
   const fixed=getComputedStyle(bar).position==='fixed';
-  const demo=app.querySelector('.workings');
-  if(demo){
-   const visibleEnd=fixed?bar.getBoundingClientRect().top:innerHeight;
-   const bottom=(fixed?demo:bar).getBoundingClientRect().bottom;
-   const delta=Math.min(el.getBoundingClientRect().top-12,bottom-visibleEnd+12);
-   if(delta>0)window.scrollBy(0,delta);
-   return;
-  }
   const delta=fixed?el.getBoundingClientRect().bottom-bar.getBoundingClientRect().top+16:bar.getBoundingClientRect().bottom-innerHeight+16;
   if(delta>0)window.scrollBy(0,delta);
  });
@@ -1340,7 +1245,6 @@ document.addEventListener('keydown',e=>{
  else if(e.key==='Enter'&&!e.target.closest('button,a')&&multiple(q)&&session.drafts[id])action('submitMulti');
  else if(/^[abcde1-5]$/i.test(e.key)){let letter=letters[Number(e.key)-1]||e.key.toUpperCase();if(q.o[letters.indexOf(letter)])choose(letter)}
 });
-loadStudy();
 loadZoom();
 if(landing){
  showCourses();

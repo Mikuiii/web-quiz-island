@@ -295,9 +295,9 @@ if(chapters){
  state.lab??={};
  tabs.code=['NotebookPen','代码<span class="labLong">练习</span>'];
  document.body.classList.add('chapterCourse');
- for(const name of ['java-motion','java-lab']){
+ for(const name of ['java-motion','java-scene','java-lab']){
   const css=document.createElement('link');
-  css.rel='stylesheet';css.href='./study/'+name+'.css?v=1';document.head.append(css);
+  css.rel='stylesheet';css.href='./study/'+name+'.css?v=20270101-2';document.head.append(css);
  }
 }
 let page=landing?'home':'practice',session,id,q,autoTimer,toastTimer,pause=false,filter,results=[],revealed=false;
@@ -478,7 +478,19 @@ function theme(){
  document.querySelector('meta[name=theme-color]').content=state.dark?'#14242a':'#ffffff';
  $('tools').innerHTML=tool('dark',state.dark?'Sun':'Moon',state.dark?'浅色模式':'深色模式','moon')+tool('settings','Settings','练习设置');
 }
-let lab=null,labKey=null,labLoad;
+let lab=null,labKey=null,labLoad,javaRuntime;
+const javaAsset=path=>requestScript('./'+path+'.js?v=20270101-2');
+function loadJavaRuntime(){
+ if(!javaRuntime){
+  javaRuntime=Promise.all([
+   javaAsset('java-runtime/codemirror'),
+   javaAsset('study/java-runner'),
+   javaAsset('study/java-trace'),
+   javaAsset('study/java-scene')
+  ]).catch(error=>{javaRuntime=null;throw error});
+ }
+ return javaRuntime;
+}
 function openLab(name='list'){
  clearTimeout(autoTimer);
  sheet.close();page='code';labKey=name;
@@ -489,10 +501,9 @@ async function renderLab(){
  app.innerHTML='<p class="empty" role="status">正在打开代码练习…</p>';
  try{
   if(!labLoad){
-   const get=path=>requestScript('./'+path+'.js?v=1');
    labLoad=Promise.all([
-    get('java-runtime/codemirror').then(()=>get('study/java-editor')),
-    get('study/java-guides'),get('study/java-runner'),get('study/java-lab')
+    loadJavaRuntime().then(()=>Promise.all([javaAsset('study/java-editor'),javaAsset('study/java-coach')])),
+    javaAsset('study/java-guides'),javaAsset('study/java-lab'),loadJavaMotion()
    ]);
   }
   await labLoad;
@@ -762,7 +773,7 @@ function showStudy(){
    const host=document.createElement('div');
    host.className='javaDemo';
    explanation.after(host);
-   const player=window.javaMotion.mount(host,q,javaTokens);
+   const player=window.javaMotion.mount(host,q,javaTokens,loadJavaRuntime);
    activeFilm={id,host,destroy:()=>player.destroy()};
   }else if(!activeFilm.host.isConnected)explanation.after(activeFilm.host);
  }
@@ -787,9 +798,14 @@ function showStudy(){
  try{activeFilm=window.studyMovie.attach(host,course,id,lesson,icon)}
  catch(error){host.remove();console.warn('Animation unavailable',error)}
 }
+let motionLoad;
+function loadJavaMotion(){
+ if(!motionLoad)motionLoad=javaAsset('study/java-motion').catch(e=>{motionLoad=null;throw e});
+ return motionLoad;
+}
 function loadStudy(){
  if(chapters){
-  requestScript('./study/java-motion.js?v=1').then(showStudy).catch(()=>{});
+  loadJavaMotion().then(showStudy).catch(()=>{});
   return;
  }
  const scenes={network:['net-film'],os:['ram-film','cpu-film'],marx:['marx-film']};

@@ -1,0 +1,314 @@
+.jsc-stage {
+  --jsc-ice: #e5f2fb;
+  --jsc-blue: #32739e;
+  --jsc-hot: #985619;
+  --jsc-gold: #ffe9c4;
+  --jsc-grid: #7faab926;
+  --jsc-pad: 10px;
+  container-type: inline-size;
+  isolation: isolate;
+  min-width: 0;
+  width: 100%;
+  padding: var(--jsc-pad);
+  border-radius: 12px;
+  border: 0;
+  background:var(--bg);
+  color: var(--ink);
+  font: 13px/1.5 Consolas, "SFMono-Regular", "Microsoft YaHei", monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  overflow: hidden;
+}
+html.dark .jsc-stage {
+  --jsc-ice: #243f54;
+  --jsc-blue: #a4d5ff;
+  --jsc-hot: #ffc687;
+  --jsc-gold: #493929;
+  --jsc-grid: #a7dbe51a;
+}
+.jsc-stage *, .jsc-stage *::before { box-sizing: border-box; min-width: 0 }
+.jsc-stage [hidden] { display: none }
+.jsc-stage :is(.jsc-name,.jsc-detail,.jsc-index,.jsc-number,.jsc-tag,.jsc-pin,.jsc-amount,.jsc-product,.jsc-formula) {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.jsc-stage .jsc-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 7px;
+  align-items: center;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.jsc-stage .jsc-detail { font-size: 12px; color: var(--teal) }
+.jsc-stage .jsc-rail { position: relative }
+.jsc-stage .jsc-pointing { padding-bottom: 20px }
+.jsc-stage .jsc-cursor {
+  position: absolute;
+  width: 13px;
+  height: 16px;
+  bottom: 0;
+  transform: translateX(-50%);
+  background: var(--teal);
+  clip-path: polygon(50% 0,100% 50%,68% 50%,68% 100%,32% 100%,32% 50%,0 50%);
+}
+.jsc-stage.jsc-motion .jsc-cursor { transition: left .28s cubic-bezier(.22,.78,.27,1) }
+.jsc-stage .jsc-plot { display: flex; justify-content: center; align-items: stretch }
+.jsc-stage .jsc-slot { flex: 1; position: relative }
+.jsc-stage .jsc-pin {
+  display: none;
+  margin: 0 1px 4px;
+  font-size: 11px;
+  line-height: 20px;
+  border-radius: 6px;
+  color: var(--jsc-hot);
+  font-weight: bold;
+}
+.jsc-stage .jsc-flags .jsc-pin { display: block; height: 20px }
+.jsc-stage .jsc-pin:not(:empty) { background: var(--jsc-gold) }
+.jsc-stage .jsc-piece { position: relative; z-index: 1 }
+.jsc-stage .jsc-number { font-size: 14px; font-weight: 600; line-height: 24px }
+.jsc-stage .jsc-axis {
+  position: relative;
+  height: clamp(65px, 23cqi, 108px);
+  margin: 4px 0 7px;
+}
+.jsc-stage .jsc-axis::before {
+  content: '';
+  position: absolute;
+  top: var(--jsc-zero);
+  height: 1px;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--secondary) 38%,transparent);
+}
+.jsc-stage .jsc-column {
+  position: absolute;
+  inset-inline: 18%;
+  border-radius: 5px 5px 2px 2px;
+  background: linear-gradient(160deg,#78badf,#4389bb);
+  box-shadow: inset 0 -2px 0 #20486e1a;
+}
+.jsc-stage .jsc-negative .jsc-column { border-radius: 2px 2px 5px 5px; background: linear-gradient(160deg,#aa95d8,#8860bf) }
+.jsc-stage .jsc-index { color: var(--secondary); font-size: 12px; padding-block: 2px; border-radius: 6px; margin: 0 2px }
+.jsc-stage .jsc-record .jsc-column { background: linear-gradient(160deg,#efb45c,#d88427) }
+.jsc-stage .jsc-on .jsc-index { color: var(--teal); background: var(--tint); font-weight: bold }
+.jsc-stage :is(.jsc-on,.jsc-changed) .jsc-number { color: var(--teal) }
+.jsc-stage :is(.jsc-on,.jsc-changed) .jsc-column { background: linear-gradient(160deg,#42cbb7,#009986) }
+.jsc-stage .jsc-words .jsc-axis { display: none }
+.jsc-stage .jsc-words .jsc-number {
+  margin: 8px 2px;
+  border-radius: 9px;
+  background: var(--jsc-ice);
+  border: 1px solid var(--rule);
+  color: var(--jsc-blue);
+  line-height: 1.45;
+  padding: 10px 3px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.jsc-stage .jsc-words .jsc-on .jsc-number { color: var(--teal); background: var(--tint); border-color: var(--teal) }
+.jsc-stage .jsc-conduit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  margin: 11px auto;
+  max-width: 400px;
+}
+.jsc-stage :is(.jsc-operand,.jsc-tank) {
+  display: grid;
+  align-content: center;
+  width: 32%;
+  aspect-ratio: 1;
+  border: 2px solid var(--teal);
+  background: var(--tint);
+  color: var(--teal);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg),0 0 0 5px var(--rule);
+  padding-inline: 4px;
+}
+.jsc-stage .jsc-operand {
+  width: 24%;
+  background: var(--jsc-ice);
+  color: var(--jsc-blue);
+  border-color: var(--jsc-blue);
+}
+.jsc-stage .jsc-amount { font-size: clamp(16px,6.5cqi,24px); font-weight: bold; line-height: 1.25 }
+.jsc-stage .jsc-tag { font-size: 12px; color: var(--secondary) }
+.jsc-stage .jsc-pipe {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  height: 12px;
+  position: relative;
+  border-block: 2px solid var(--rule);
+  background: var(--bg);
+  margin-inline: 4px;
+}
+.jsc-stage .jsc-feeding .jsc-pipe { background: var(--tint); border-color: var(--teal) }
+.jsc-stage .jsc-pipe::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  border-top: 2px solid var(--teal);
+  border-right: 2px solid var(--teal);
+  transform: rotate(45deg);
+}
+.jsc-stage .jsc-operator, .jsc-stage .jsc-particle {
+  min-width: 26px;
+  line-height: 26px;
+  padding: 0 6px;
+  font-size: 18px;
+  font-weight: bold;
+  border-radius: 30px;
+  color: var(--jsc-hot);
+  background: var(--jsc-gold);
+}
+.jsc-stage .jsc-particle {
+  position: absolute;
+  margin-left: -13px;
+  font-size: 13px;
+  background: var(--teal);
+  color: var(--bg);
+  opacity: 0;
+}
+.jsc-stage .jsc-formula { font-size: 15px; font-weight: bold; color: var(--teal); margin: 6px 0 }
+.jsc-stage :is(.jsc-digits,.jsc-pair,.jsc-lane,.jsc-paper) { display: flex; gap: 8px; align-items: center; justify-content: center }
+.jsc-stage .jsc-digits { gap: 24px; padding: 3px 0 12px }
+.jsc-stage .jsc-digit {
+  flex: 1;
+  position: relative;
+  padding: 9px 0;
+  background: var(--jsc-ice);
+  color: var(--jsc-blue);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--rule);
+}
+.jsc-stage .jsc-digit + .jsc-digit::before {
+  content: '+';
+  font-size: 18px;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: -24px;
+  width: 24px;
+}
+.jsc-stage .jsc-pair { color: var(--secondary); font-weight: bold }
+.jsc-stage .jsc-sum, .jsc-stage .jsc-target { background: var(--bg); padding: 6px; flex: 1; border-radius: 8px }
+.jsc-stage .jsc-equal :is(.jsc-sum,.jsc-target) { color: var(--teal); background: var(--tint) }
+.jsc-stage .jsc-matrix { max-width: 390px; margin-inline: auto }
+.jsc-stage .jsc-mrow {
+  display: grid;
+  grid-template-columns: repeat(var(--jsc-columns),minmax(0,1fr));
+  gap: 3px;
+  margin-block: 3px;
+}
+.jsc-stage .jsc-product {
+  color: var(--jsc-blue);
+  background: var(--jsc-ice);
+  line-height: 1.65;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.jsc-stage .jsc-latest { color: #fff; background: #008577 }
+.jsc-stage .jsc-lane { flex-wrap: wrap }
+.jsc-stage .jsc-token { flex: 1 1 26%; border: 1px solid var(--rule); border-radius: 8px; padding: 6px; background: var(--bg) }
+.jsc-stage .jsc-token.jsc-on { border-color: var(--teal); background: var(--tint) }
+.jsc-stage .jsc-text { font-weight: bold; overflow-wrap: anywhere }
+.jsc-stage .jsc-paper { gap: 3px; padding-block: 14px; flex-wrap: wrap }
+.jsc-stage .jsc-glyph {
+  padding: 4px;
+  color: var(--teal);
+  border: 1px solid var(--rule);
+  border-bottom-width: 3px;
+  background: var(--bg);
+  font-size: clamp(13px,4.8cqi,20px);
+  font-weight: bold;
+  border-radius: 6px;
+  white-space: pre;
+}
+.jsc-stage .jsc-flow {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 23px minmax(0,1fr) 23px minmax(0,1fr);
+  align-items: center;
+  position: relative;
+  padding: 14px 0 7px;
+}
+.jsc-stage .jsc-file {
+  position: relative;
+  padding: 25px 3px 6px;
+  color: var(--jsc-blue);
+  background: var(--jsc-ice);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  border: 1px solid var(--rule);
+}
+.jsc-stage .jsc-file::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 18%;
+  width: 60%;
+  height: 9px;
+  border-block: 2px solid currentColor;
+  opacity: .6;
+}
+.jsc-stage .jsc-arrow { font-size: 22px; color: var(--secondary) }
+.jsc-stage .jsc-active { background: var(--tint); border-color: var(--teal); color: var(--teal); font-weight: bold }
+.jsc-stage .jsc-storage {
+  position: relative;
+  margin: 0 8px 4px;
+  height: 45px;
+  border: 2px solid var(--teal);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.jsc-stage .jsc-fill {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: repeating-linear-gradient(to top,#2dbda4 0 6px,#189481 6px 8px);
+}
+.jsc-stage.jsc-motion .jsc-fill { transition: height .3s ease-out }
+.jsc-stage .jsc-packet {
+  position: absolute;
+  opacity: 0;
+  left: 0;
+  top: 4px;
+  width: 19px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--teal);
+  transform: translateX(-50%);
+  border: 2px solid var(--bg);
+}
+.jsc-stage .jsc-sample { font-size: 12px; color: var(--secondary); overflow-wrap: anywhere }
+.jsc-stage .jsc-members { display: grid; gap: 5px }
+.jsc-stage .jsc-member {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 28px minmax(0,1fr);
+  overflow-wrap: anywhere;
+  align-items: center;
+  padding: 5px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.jsc-stage .jsc-member:not(.jsc-active) { background: var(--bg) }
+.jsc-stage .jsc-member.jsc-active { border-color: var(--teal) }
+
+@container (max-width: 300px) {
+  .jsc-stage .jsc-index { font-size: 11px; margin: 0 1px }
+  .jsc-stage .jsc-number { font-size: 13px }
+  .jsc-stage .jsc-slot:has(.jsc-pin:not(:empty)) .jsc-pin { font-size: 10px }
+  .jsc-stage .jsc-glyph { padding-inline: 2px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jsc-stage.jsc-motion .jsc-cursor { transition: none }
+}

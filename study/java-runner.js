@@ -3,7 +3,7 @@
 
   const progress = {
     init: '正在加载 Java 编译器…',
-    compile: '正在编译并运行 Java 程序…',
+    compile: '正在编译 Java 程序…',
     generate: '正在生成可执行程序…',
     run: '正在运行 Java 程序…'
   };
@@ -12,7 +12,7 @@
 
   // The worker always calls javac with Main.java. Mask only the top-level
   // public modifier in the compilation copy, preserving diagnostic positions.
-  function prepare(source, checkFiles) {
+  function prepareSource(source, checkFiles) {
     const masked = source.replace(
       /\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'/g,
       literal => ' '.repeat(literal.length)
@@ -123,61 +123,129 @@ class __QuizIslandCopyTest {
     return { ok: true, stdout, stderr: stderr.replace(fileReport, ''), filesOk, message };
   }
 
+  const loadFailure = 'Java 运行环境加载失败。请检查网络连接，并使用支持 WebAssembly GC 的新版浏览器重试。';
+  let warm = null;
+
+  function createCompiler() {
+    const url = new URL('./java-runtime/worker-java.js?v=20270101-2', document.baseURI);
+    const worker = new Worker(url);
+    let timer;
+    let cancel;
+    const ready = new Promise(resolve => {
+      cancel = () => resolve('已停止运行。');
+      worker.onerror = event => resolve(event.message || loadFailure);
+      worker.onmessageerror = () => resolve('无法读取编译器状态。');
+      worker.onmessage = ({ data }) => {
+        if (data.type === 'initialized') resolve('');
+        if (data.type === 'init-error') resolve(data.error || loadFailure);
+      };
+      timer = setTimeout(() => resolve('加载 Java 编译器超时，请检查网络后重试。'), 45000);
+      const baseUrl = new URL('./java-runtime/teavm/', document.baseURI).href;
+      worker.postMessage({ cmd: 'init', baseUrl, persistFiles: false });
+    }).finally(() => clearTimeout(timer));
+    function dispose() {
+      cancel();
+      worker.terminate();
+    }
+    return { worker, ready, dispose };
+  }
+
+  // Share the in-flight initialization with a first run. Only unused workers
+  // are eligible for reuse: each program gets its own empty filesystem.
+  async function prepare(onProgress) {
+    if (active) return false;
+    if (warm) return !(await warm.ready);
+    let compiler;
+    try {
+      compiler = warm = createCompiler();
+      onProgress?.(progress.init);
+      const error = await compiler.ready;
+      if (warm === compiler) {
+        const release = () => {
+          if (warm !== compiler) return;
+          warm = null;
+          compiler.dispose();
+        };
+        if (error) release();
+        else setTimeout(release, 60000);
+      }
+      return !error;
+    } catch {
+      if (warm === compiler) warm = null;
+      compiler?.dispose();
+      return false;
+    }
+  }
+
   function stop() {
     active?.({ ok: false, stdout: '', stderr: '', message: '已停止运行。' });
   }
 
-  function run(source, question, onProgress, input = '') {
+  function run(source, question, onProgress, input = '', options = {}) {
     stop();
     const checkFiles = Number(question?.chapter) === 10;
     return new Promise(resolve => {
-      let worker;
+      let compiler;
       let timer;
       function finish(result) {
         if (active !== finish) return;
         active = null;
         clearTimeout(timer);
-        worker?.terminate();
+        compiler?.dispose();
         resolve(result);
       }
       function fail(message, stderr = '') {
         finish({ ok: false, stdout: '', stderr, message });
       }
-      function loadError(error) {
-        fail('Java 运行环境加载失败。请检查网络连接，并使用支持 WebAssembly GC 的新版浏览器重试。', error);
+
+      async function execute(trace) {
+        try {
+          const program = prepareSource(trace ? options.instrumented : source, checkFiles);
+          compiler = warm || createCompiler();
+          warm = null;
+          const { worker, ready } = compiler;
+          onProgress?.(progress.init);
+          const error = await ready;
+          if (active !== finish) return;
+          if (error) return fail(loadFailure, error);
+
+          worker.onerror = event => fail('Java 程序运行失败，请重试。', event.message);
+          worker.onmessageerror = () => fail('无法读取运行结果，请重试。');
+          worker.onmessage = ({ data }) => {
+            if (active !== finish || worker !== compiler.worker) return;
+            if (data.type === 'progress' && progress[data.stage]) {
+              onProgress?.(progress[data.stage]);
+            } else if (data.type === 'frame') {
+              options.onFrame?.(data.frame, data.stdout);
+            } else if (data.type === 'limit') {
+              fail(data.message);
+            } else if (data.type === 'result') {
+              if (trace && !data.ok && options.instrumented !== source) {
+                clearTimeout(timer);
+                compiler.dispose();
+                try {
+                  options.onFallback?.();
+                } finally {
+                  if (active === finish) execute(false);
+                }
+                return;
+              }
+              finish(resultOf(data, checkFiles, source));
+            }
+          };
+          timer = setTimeout(() => fail('运行超时，已停止。请检查循环和递归的结束条件。'), 15000);
+          worker.postMessage({ cmd: 'run', ...program, input, trace });
+          onProgress?.(progress.compile);
+        } catch (error) {
+          fail(loadFailure, error.message);
+        }
       }
+
       active = finish;
       if (!source?.trim()) return fail('请先输入 Java 代码。');
-      try {
-        const program = prepare(source, checkFiles);
-        // A fresh worker also discards files and any failed compiler state.
-        worker = new Worker(new URL('./java-runtime/worker-java.js', document.baseURI));
-        worker.onerror = event => loadError(event.message);
-        worker.onmessageerror = () => fail('无法读取运行结果，请重试。');
-        worker.onmessage = ({ data }) => {
-          if (active !== finish) return;
-          if (data.type === 'initialized') {
-            clearTimeout(timer);
-            timer = setTimeout(() => fail('运行超时，已停止。请检查循环和递归的结束条件。'), 15000);
-            worker.postMessage({ cmd: 'run', ...program, input });
-            onProgress?.(progress.compile);
-          } else if (data.type === 'progress' && progress[data.stage]) {
-            onProgress?.(progress[data.stage]);
-          } else if (data.type === 'init-error') {
-            loadError(data.error);
-          } else if (data.type === 'result') {
-            finish(resultOf(data, checkFiles, source));
-          }
-        };
-        timer = setTimeout(() => fail('加载 Java 编译器超时，请检查网络后重试。'), 45000);
-        const baseUrl = new URL('./java-runtime/teavm/', document.baseURI).href;
-        worker.postMessage({ cmd: 'init', baseUrl, persistFiles: false });
-        onProgress?.(progress.init);
-      } catch (error) {
-        loadError(error.message);
-      }
+      execute(Boolean(options.instrumented));
     });
   }
 
-  window.javaRunner = { run, stop };
+  window.javaRunner = { prepare, run, stop };
 })();

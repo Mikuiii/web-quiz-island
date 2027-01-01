@@ -2,6 +2,19 @@
 (() => {
   'use strict';
   const cm = window.JavaCM;
+  const setExecution = cm.StateEffect.define();
+  const executionLine = cm.StateField.define({
+    create: () => cm.Decoration.none,
+    update(value, transaction) {
+      if (transaction.docChanged) return cm.Decoration.none;
+      const marker = transaction.effects.find(effect => effect.is(setExecution));
+      if (!marker) return value;
+      if (!marker.value) return cm.Decoration.none;
+      const from = transaction.state.doc.line(marker.value).from;
+      return cm.Decoration.set([cm.Decoration.line({class: 'cm-executing'}).range(from)]);
+    },
+    provide: field => cm.EditorView.decorations.from(field)
+  });
   const t = cm.tags;
   const fieldTag = t.special(t.propertyName);
   const methodTag = t.definition(t.function(t.variableName));
@@ -83,12 +96,13 @@
     '.cm-completionMatchedText': {color:'#ffcb75',textDecoration:'none'},
     '.cm-foldPlaceholder': {background:'#494d50',color:'#bdc8d3',border:'none'}
   }, {dark:true});
-  function mount(parent, {source, change, position, run, maxLength, overLimit}) {
+  function mount(parent, {source, change, position, run, maxLength, overLimit,steps,guided,onGuide}) {
+    const coach=window.javaCoach.build(steps,guided);
     let hasError=false;
     const view=new cm.EditorView({
       parent, doc:source,
       extensions:[
-        grammar, cm.syntaxHighlighting(palette), theme, cm.lineNumbers(),cm.EditorView.lineWrapping,
+        grammar, cm.syntaxHighlighting(palette), theme, cm.lineNumbers(),cm.EditorView.lineWrapping,executionLine,coach.field,
         cm.history(), cm.indentOnInput(), cm.bracketMatching(), cm.closeBrackets(),
         cm.indentUnit.of('    '), cm.EditorState.tabSize.of(4), cm.foldGutter(),
         cm.highlightActiveLine(), cm.highlightActiveLineGutter(), cm.highlightSelectionMatches(),
@@ -97,11 +111,10 @@
           tooltipClass:()=> 'javaCompletions', maxRenderedOptions:8}),
         cm.keymap.of([
           {key:'Mod-Enter',run:()=>{run();return true}},
-          {key:'Tab',run:expandShortcut},
+          {key:'Tab',run:v=>coach.accept(v)||expandShortcut(v)},
           ...cm.closeBracketsKeymap,...cm.completionKeymap,...cm.defaultKeymap,
           ...cm.historyKeymap,...cm.foldKeymap,...cm.searchKeymap,cm.indentWithTab
         ]),
-        cm.placeholder('在这里输入 Java 代码'),
         cm.EditorView.contentAttributes.of({'aria-label':'Java 代码编辑器',spellcheck:'false',autocapitalize:'off',autocorrect:'off'}),
         cm.EditorState.changeFilter.of(tr=>{
           if(tr.newDoc.length<=maxLength)return true;
@@ -109,6 +122,9 @@
           return false;
         }),
         cm.EditorView.updateListener.of(update=>{
+          if(update.state.field(coach.field)!==update.startState.field(coach.field)){
+            onGuide(update.state.field(coach.field));
+          }
           if(update.docChanged){
             change(update.state.doc.toString());
             if(hasError){
@@ -124,6 +140,25 @@
         })
       ]
     });
+    onGuide(coach.get(view));
+    function follow(number){
+      if(!view.dom.isConnected)return;
+      const line=number>0&&number<=view.state.doc.lines?number:0;
+      view.dispatch({effects:setExecution.of(line)});
+      if(!line)return;
+      // Scroll inside the editor without moving the page, selection or caret.
+      view.requestMeasure({
+        key:executionLine,
+        read(v){
+          if(line>v.state.doc.lines)return null;
+          const block=v.lineBlockAt(v.state.doc.line(line).from);
+          const top=v.scrollDOM.scrollTop, height=v.scrollDOM.clientHeight;
+          if(block.top>=top+3&&block.bottom<=top+height-22)return null;
+          return Math.max(0,block.top-height*.36);
+        },
+        write(top,v){if(top!=null)v.scrollDOM.scrollTop=top}
+      });
+    }
     function jump(number){
       const line=view.state.doc.line(Math.max(1,Math.min(number,view.state.doc.lines)));
       view.dispatch({selection:{anchor:line.from,head:line.to},scrollIntoView:true});
@@ -145,9 +180,10 @@
     return {
       get:()=>view.state.doc.toString(),
       set:text=>replace(0,view.state.doc.length,text),
-      append:text=>replace(view.state.doc.length,view.state.doc.length,text),
+      guide:enabled=>coach.enable(view,enabled),
+      accept:()=>coach.accept(view),
       undo:()=>cm.undo(view),redo:()=>cm.redo(view),
-      destroy:()=>view.destroy(),jump,diagnostic
+      destroy:()=>view.destroy(),jump,diagnostic,follow
     };
   }
   window.javaEditor={mount};

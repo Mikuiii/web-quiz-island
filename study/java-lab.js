@@ -31,8 +31,9 @@
     const work=state.lab[id]??={text:''};
     work.guided??=true;
     work.step=Math.min(work.step||0,steps.length-1);
-    let tab=work.guided?'guide':'problem';
-    let example,editor,disposed=false,running=false,version=0,errorLine;
+    let tab='problem';
+    let animation,editor,disposed=false,running=false,version=0,errorLine;
+    let autoTimer,prepared=false,guideState;
     const abort=new AbortController();
     const listen=(node,event,fn)=>node.addEventListener(event,fn,{signal:abort.signal});
     const command=(key,label,symbol='',cls='',attrs='')=>
@@ -53,12 +54,20 @@
       <div class="labBody">
         <aside class="labSide">
           <nav aria-label="练习资料">
-            ${command('problem','题目')+command('guide','步骤')+command('motion','动画演示')+command('reference','参考代码')}
+            ${command('problem','题目')+command('motion','实时动画')+command('reference','参考代码')}
           </nav>
           <section class="labPanel"></section>
         </aside>
         <section class="labIDE" aria-label="Java 编辑与运行">
           ${toolbar}
+          <div class="coachLine" hidden>
+            <div class="coachTop"><strong></strong>
+              ${command('accept','补入此行 <kbd>Tab</kbd>','','coachAccept')}
+              ${command('hint','提示','Lightbulb','coachHint')}
+            </div>
+            <div class="coachTask" aria-live="polite"></div>
+            <div class="coachHelp" hidden></div>
+          </div>
           <div class="labEdit"></div>
           <div class="editorFooter"><span class="saveHint"></span><span class="shortcuts">psvm / sout + Tab 展开　Ctrl + Enter 运行</span><span class="cursorLocation">行 1 · 列 1</span></div>
           <div class="runPanel">
@@ -67,7 +76,7 @@
               <span class="runState" role="status"></span>
             </div>
             <textarea hidden aria-label="标准输入" class="standardIn" rows="2" spellcheck="false" placeholder="每行输入一组数据"></textarea>
-            <div class="runContent"><p class="runHint">${question.chapter===10?'运行时将在虚拟目录提供 source.txt，检查两个副本。':'点击「运行」编译并执行你的代码。首次运行需下载 Java 环境。'}</p></div>
+            <div class="runContent"><p class="runHint">${question.chapter===10?'运行时将在虚拟目录提供 source.txt，检查两个副本。':'点击「运行」查看代码执行动画和实际输出。'}</p></div>
           </div>
         </section>
       </div>
@@ -75,76 +84,90 @@
     const panel=query('.labPanel'), output=query('.runContent'), runButton=query('[data-lab=run]');
     const stateText=query('.runState'), input=query('.standardIn');
     const byCommand=k=>query(`[data-lab="${k}"]`);
+    const canvas=document.createElement('div');
+    canvas.className='labTrace';
+    function clearAnimation(){
+      animation?.destroy();
+      animation=null;
+      canvas.replaceChildren();
+    }
     function persist(){
       const saved=save();
       query('.saveHint').textContent=saved?'已保存到本机':'保存失败，请备份';
     }
-    function instructions(){
-      const step=steps[work.step];
-      const last=work.step===steps.length-1;
-      return `<div class="guideStep">
-        <div class="guideStatus">第 ${work.step+1} / ${steps.length} 步
-          <span>${steps.map((_,i)=>`<i class="${i<=work.step?'done':''}"></i>`).join('')}</span>
-        </div>
-        <h2>${esc(step.title)}</h2><p>${esc(step.task)}</p>
-        <div class="guideFeedback" role="status"></div>
-        <details class="hint"><summary>${icon('Lightbulb')}思路提示</summary><p>${esc(step.hint)}</p></details>
-        <details class="snippet"><summary>查看本步代码</summary>${javaCode(step.snippet)}
-          ${command('insert','追加本步代码','PencilLine','labLink')}</details>
-        <div class="stepActions">
-          ${command('prev','上一步','ChevronLeft','btn',work.step?'':'disabled')}
-          ${command('check',last?'检查并运行':'检查并继续','','btn primary')}
-        </div>
-      </div>`;
+    function showStep(state){
+      const line=query('.coachLine');
+      line.hidden=!state.enabled;
+      if(!state.enabled)return;
+      const {progress,prompt}=state;
+      const step=steps[progress.index];
+      const next=progress.index+':'+progress.done;
+      work.step=progress.index;
+      guideState=state;
+      if(line.dataset.step!==next){
+        line.dataset.step=next;
+        line.querySelector('strong').textContent=progress.done?'步骤已完成':`${progress.index+1} / ${steps.length}　${step.title}`;
+        query('.coachTask').textContent=progress.done?'点击运行，检查输出和执行动画。':step.task;
+        query('.coachHelp').hidden=true;
+        query('.coachHint').hidden=progress.done;
+      }
+      query('.coachAccept').hidden=!prompt||prompt.error;
     }
     function renderPanel(){
-      example?.destroy();
-      example=null;
+      if(tab!=='motion'){
+        clearTimeout(autoTimer);
+        animation?.setVisible(false);
+      }
       byCommand('guided').setAttribute('aria-pressed',String(work.guided));
       byCommand('free').setAttribute('aria-pressed',String(!work.guided));
-      byCommand('guide').hidden=!work.guided;
       for(const btn of app.querySelectorAll('.labSide nav button')){
         btn.setAttribute('aria-pressed',String(btn.dataset.lab===tab));
       }
       if(tab==='problem'){
         panel.innerHTML=`<p class="questionChapter">第 ${question.chapter} 章 · ${chapters[question.chapter]}${question.extra?' · 补充练习':''}</p>
-          <p class="labPrompt">${esc(question.q)}</p>${work.guided?command('guide','回到步骤','ArrowRight','labLink'):''}`;
-      }else if(tab==='guide')panel.innerHTML=instructions();
+          <p class="labPrompt">${esc(question.q)}</p>`;
+      }
       else if(tab==='reference'){
         panel.innerHTML=`${command('use','放入编辑器','FileText','labLink')}${javaCode(question.a)}<p>${esc(question.e)}</p>`;
-      }else if(window.javaMotion){
-        panel.replaceChildren();
-        example=window.javaMotion.mount(panel,question,javaTokens);
-      }else panel.innerHTML=`<p>动画暂时未加载。${command('motion','重新查看','','labLink')}</p>`;
+      }else{
+        panel.replaceChildren(canvas);
+        animation?.setVisible(true);
+      }
       panel.scrollTop=0;
-    }
-    function feedback(text,type=''){
-      const hint=query('.guideFeedback');
-      if(!hint)return;
-      hint.className='guideFeedback '+type;
-      hint.textContent=text;
     }
     function showName(text){
       const name=text.match(/^\s*public\s+(?:final\s+)?class\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)/mu);
       query('.fileName').textContent=name?name[1]+'.java':fileName(id);
     }
     function changed(text){
-      version++;
       showName(text);
       work.text=text;
       work.passed=false;
-      feedback('');
-      if(!running&&stateText.textContent){
-        stateText.textContent='代码已修改';
-        stateText.dataset.result='';
-      }
-      if(errorLine){
-        query('.jumpError')?.remove();
-        errorLine=0;
-      }
+      invalidate();
       persist();
     }
+    function invalidate(){
+      version++;
+      clearTimeout(autoTimer);
+      if(running)window.javaRunner.stop();
+      if(animation||tab==='motion'){
+        // CodeMirror finishes the edit before line decorations can change.
+        const previous=animation;
+        queueMicrotask(()=>{if(!disposed&&animation===previous)clearAnimation()});
+      }
+      if(stateText.dataset.result||prepared){
+        stateText.textContent='等待运行';
+        stateText.dataset.result='';
+      }
+      if(errorLine){query('.jumpError')?.remove();errorLine=0}
+      if(tab==='motion'&&work.text.trim()){
+        autoTimer=setTimeout(()=>{
+          if(!running&&/}\s*$/.test(work.text)&&/\bmain\s*\(/.test(work.text))execute(true);
+        },900);
+      }
+    }
     editor=window.javaEditor.mount(query('.labEdit'),{
+      steps,guided:work.guided,onGuide:showStep,
       source:work.text,change:changed,run:()=>{if(!running)execute()},
       maxLength:maxDraft,overLimit:()=>toast('代码最多 '+maxDraft+' 个字符'),
       position:(line,col)=>{query('.cursorLocation').textContent=`行 ${line} · 列 ${col}`}
@@ -172,14 +195,19 @@
       output.scrollTop=0;
       persist();
     }
-    async function execute(){
+    async function execute(background=false,sample=false){
+      clearTimeout(autoTimer);
       if(running){window.javaRunner.stop();return}
-      const source=editor.get(),start=version;
+      const source=sample?question.a:editor.get(),start=version;
       if(!source.trim()){
         output.innerHTML='<p class="runHint">先写一段包含 main 方法的程序，再运行。</p>';
         return;
       }
       running=true;
+      animation?.destroy();
+      const active=window.javaMotion.player(canvas,question,source,javaTokens,sample?undefined:editor.follow);
+      animation=active;
+      if(tab!=='motion'){tab='motion';renderPanel()}
       runButton.innerHTML=icon('Pause')+'停止';
       runButton.classList.add('stopping');
       stateText.dataset.result='';
@@ -187,19 +215,34 @@
       errorLine=0;
       editor.diagnostic(0,'');
       output.replaceChildren();
-      if(matchMedia('(max-width:820px)').matches)query('.runPanel').scrollIntoView({block:'nearest'});
+      if(!background && matchMedia('(max-width:840px)').matches)query('.labSide').scrollIntoView({block:'start'});
       try{
         const result=await window.javaRunner.run(source,question,text=>{
-          if(!disposed)stateText.textContent=text;
-        },input.value);
+          if(!disposed&&start===version){
+            stateText.textContent=text;
+          }
+        },input.value,window.javaMotion.traceOptions(source,active));
         if(disposed)return;
         if(start!==version){
-          stateText.textContent='代码已修改，请重新运行';
+          stateText.textContent='等待运行';
           return;
         }
-        showResult(result,source);
+        active.finish(result);
+        if(sample){
+          stateText.textContent=result.ok?'参考代码演示':'演示未完成';
+          output.textContent=result.ok?(result.stdout||result.message||'运行结束'):result.message;
+        }else showResult(result,source);
+        if(active.truncated){
+          const notice=document.createElement('small');
+          notice.textContent='动画展示前 7,000 步，控制台显示实际运行结果。';
+          output.append(notice);
+        }
       }catch(e){
-        if(!disposed)showResult({ok:false,message:'运行环境启动失败，请重试。',stderr:String(e)},source);
+        if(!disposed&&start===version){
+          const failure={ok:false,message:'运行环境启动失败，请重试。',stderr:String(e)};
+          active.finish(failure);
+          showResult(failure,source);
+        }
       }finally{
         running=false;
         if(!disposed){
@@ -213,33 +256,20 @@
         case 'list':openLab();return;
         case 'guided':case 'free':
           work.guided=action==='guided';
-          tab=work.guided?'guide':'problem';
+          editor.guide(work.guided);
           persist();renderPanel();return;
-        case 'problem':case 'reference':case 'motion':case 'guide':
+        case 'problem':case 'reference':
           tab=action;renderPanel();return;
-        case 'prev':
-          work.step=Math.max(0,work.step-1);
-          persist();renderPanel();return;
-        case 'check':{
-          if(running)return;
-          const step=steps[work.step];
-          if(!step.check(editor.get())){
-            feedback(step.hint,'needsWork');
-            query('.guideFeedback').scrollIntoView({block:'nearest'});
-            return;
-          }
-          if(work.step===steps.length-1){execute();return}
-          work.step++;
-          persist();
-          renderPanel();
-          feedback('上一步已完成。','passed');
+        case 'motion':
+          tab='motion';renderPanel();
+          if(animation)animation.replay();
+          else if(!running)execute(false,!editor.get().trim());
           return;
-        }
-        case 'insert':{
-          const snippet=steps[work.step].snippet;
-          const current=editor.get();
-          if(current.includes(snippet)&&steps[work.step].check(current)){toast('编辑器里已有这段代码');return}
-          editor.append((current&&!current.endsWith('\n')?'\n':'')+snippet);
+        case 'accept':editor.accept();return;
+        case 'hint':{
+          const help=query('.coachHelp');
+          help.textContent=steps[guideState.progress.index].hint;
+          help.hidden=!help.hidden;
           return;
         }
         case 'use':
@@ -266,13 +296,22 @@
       const action=e.target.closest('[data-lab]')?.dataset.lab;
       if(action)onCommand(action);
     });
+    listen(input,'input',invalidate);
     renderPanel();
     showName(work.text);
     persist();
+    stateText.textContent='准备浏览器编译器…';
+    window.javaRunner.prepare().then(ok=>{
+      prepared=ok;
+      if(!disposed&&!running&&!stateText.dataset.result){
+        stateText.textContent=ok?'编译器就绪':'运行时重试加载';
+      }
+    });
     return {destroy(){
       disposed=true;
+      clearTimeout(autoTimer);
       abort.abort();
-      example?.destroy();
+      animation?.destroy();
       editor.destroy();
       if(running)window.javaRunner.stop();
     }};

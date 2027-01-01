@@ -9,7 +9,7 @@
   const $ = id => document.getElementById(id);
   const chart = $('tidalChart');
   const fmt = n => n.toLocaleString('zh-CN');
-  const courses = ['web','network','os','marx'];
+  const courses = ['web','network','os','marx','java'];
   let snapshot, period = 'today', selected = 23, offline = false;
   let tide;
 
@@ -25,10 +25,11 @@
     const sum = courseSum(snapshot,period);
     for (const key of courses) {
       const n = snapshot.courses[key][period], ratio = sum ? n * 100 / sum : 0;
+      const el = $('volume-' + key);
+      if (!el) continue;
       let share = Number(ratio.toFixed(1)) + '%';
       if (n && ratio < .1) share = '<0.1%';
       if (n < sum && ratio > 99.9) share = '>99.9%';
-      const el = $('volume-' + key);
       el.querySelector('em').style.width = n ? 'max(2px,' + ratio + '%)' : '0';
       el.querySelector('span').textContent = fmt(n) + ' 题';
       const percent = el.querySelector('b');
@@ -293,6 +294,8 @@
         const response = await fetch(endpoints[index], options);
         if (!response.ok) throw new Error('stats offline');
         const data = await response.json();
+        // A mirror can still serve the four-course aggregate during rollout.
+        if (data?.courses && !data.courses.java) data.courses.java = {total:0, today:0};
         if (!validSnapshot(data)) throw new Error('invalid stats');
         preferred = index;
         return data;

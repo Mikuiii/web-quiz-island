@@ -389,6 +389,15 @@ body.landing {
 .course.network {--fill:#528ee8;--shade:#335fa5;--hue:#daeeff}
 .course.os {--fill:#9376d8;--shade:#7150b7;--hue:#ece2ff}
 .course.marx {--fill:#ec7767;--shade:#b3493a;--hue:#ffe3d8}
+.course.java {--fill:#e6a137;--shade:#995715;--hue:#ffedbf}
+.java .courseIcon {background-image:url(./figures/course-java.webp)}
+@container(min-width:826px){
+  .course.java {grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) minmax(170px,35%) auto;min-height:134px;padding-block:12px}
+  .course.java .courseIcon,.course.java .openCourse {grid-row:1}
+  .course.java .courseLabel,.course.java .courseVolume {align-self:center}
+  .course.java .courseVolume {grid-column:3}
+  .course.java .openCourse {grid-column:4}
+}
 .courseIcon {
   display:block;
   grid-row:1/3;
@@ -548,6 +557,153 @@ body.landing {
 }
 .analysis h3 {font-size:16px}
 .analysis .row>b {font-size:16px;font-weight:650}
+.chapterCourse .typeTabs {gap:4px;justify-content:space-between}
+.chapterCourse .blankSource {font-size:14px;color:var(--secondary);margin-bottom:8px}
+.chapterCourse main .stem.requirements {
+  font-size:var(--size);
+  font-weight:450;
+  line-height:1.8;
+  margin-top:-6px;
+}
+.writtenText {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:var(--ink);
+  margin:10px 0 16px;
+  font:inherit;
+}
+/* Keep code legible against the same charcoal surface in either page theme. */
+.chapterCourse {
+  --java-font:calc(var(--size) - 2px)/1.6 "JetBrains Mono",Consolas,"Cascadia Mono","Microsoft YaHei",monospace;
+  --java-gutter:3.4em;
+}
+.javaCode,.javaEditor,.javaOption {
+  font:var(--java-font);
+  font-variant-ligatures:none;
+  font-weight:400;
+  letter-spacing:normal;
+  text-align:left;
+  tab-size:4;
+  color:#b9c8d8;
+  background:#2b2b2b;
+  border-radius:12px;
+  color-scheme:dark;
+}
+.javaCode,.javaEditor {
+  max-width:100%;
+  position:relative;
+  background:linear-gradient(90deg,#303030 calc(var(--java-gutter) - .55em),#414141 calc(var(--java-gutter) - .55em) calc(var(--java-gutter) - .55em + 1px),#2b2b2b 0);
+}
+.javaCode {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  padding:14px .85em 14px var(--java-gutter);
+  margin:10px 0 16px;
+  counter-reset:line;
+}
+.javaCode code {font:inherit;font-variant-ligatures:none}
+.javaCode .sourceLine {counter-increment:line}
+.javaCode .sourceLine::before {
+  content:counter(line);
+  position:absolute;
+  left:0;
+  width:calc(var(--java-gutter) - 1em);
+  text-align:right;
+  color:#94999f;
+  user-select:none;
+  pointer-events:none;
+}
+.javaOption {display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:6px 10px;border-radius:7px}
+.option:has(.javaOption) .value {flex:1}
+.chapterCourse .keyword {color:#f39649}
+.chapterCourse .literal {color:#91b873}
+.chapterCourse .comment {color:#a2a2a2}
+.chapterCourse .number {color:#74add8}
+.chapterCourse .method {color:#ffc66d}
+.chapterCourse .annotation {color:#d1ca52}
+.chapterCourse .field {color:#be93d4}
+.javaEditor {display:grid;grid-template-columns:var(--java-gutter) minmax(0,1fr);min-width:0;overflow:hidden}
+.javaEditor:focus-within {outline:2px solid var(--primary);outline-offset:2px}
+.javaEditor .typingArea {grid-column:2;position:relative;overflow:hidden;min-width:0}
+.javaEditor pre,.chapterCourse .javaEditor #written {
+  font:inherit;
+  font-variant-ligatures:none;
+  tab-size:4;
+  letter-spacing:normal;
+  white-space:pre;
+  overflow-wrap:normal;
+  word-break:normal;
+  margin:0;
+  padding:14px 8px 14px 0;
+}
+.javaEditor pre {position:absolute;pointer-events:none;user-select:none;top:0;left:0}
+.javaEditor .gutter {text-align:right;color:#94999f;width:calc(var(--java-gutter) - 1em);padding-right:0}
+.chapterCourse .javaEditor #written {
+  position:relative;
+  display:block;
+  background:transparent;
+  color:transparent;
+  caret-color:#fff;
+  border:0;
+  border-radius:0;
+  min-height:160px;
+  overflow:auto;
+}
+.chapterCourse .javaEditor #written:focus {outline:none}
+.chapterCourse .javaEditor #written::placeholder {white-space:normal;color:#aaa;opacity:1}
+.chapterCourse .javaEditor #written::selection {background:#3879be80;color:transparent}
+@media(forced-colors:active){
+  .javaEditor .javaMirror {visibility:hidden}
+  .chapterCourse .javaEditor #written {color:CanvasText;caret-color:CanvasText}
+}
+.chapterCourse .myDraft {min-width:0;max-width:100%}
+.chapterCourse summary {cursor:pointer}
+.chapterCourse .myDraft summary {font-weight:600;color:var(--teal)}
+.chapterCourse #written {
+  width:100%;
+  min-width:0;
+  color:var(--ink);
+  background:var(--bg);
+  border:1.5px solid var(--rule);
+  border-radius:14px;
+  padding:14px;
+  resize:vertical;
+  font-size:var(--size);
+  line-height:1.6;
+}
+.chapterCourse #written:not(.codeInput) {font-family:inherit}
+.chapterCourse #written:focus {outline:2px solid var(--primary);outline-offset:1px}
+.reference {scroll-margin-top:12px}
+.reference p {color:var(--secondary);font-size:15px}
+.selfReview {margin-top:16px;padding-top:12px;border-top:1px solid var(--rule)}
+.selfReview>div {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:9px}
+.exceptionFlow {display:grid;gap:5px;text-align:center;font-size:15px}
+.exceptionFlow .paths {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.exceptionFlow .paths>div {background:var(--bg);padding-block:9px;border-radius:10px}
+.exceptionFlow strong {color:var(--teal)}
+.chapterCourse .filter select,.chapterCourse .filter .search {min-width:0}
+.chapterCourse .filter select[data-filter=chapter] {max-width:40%}
+.chapterCourse .entryText {overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+@container(max-width:720px){
+  .chapterCourse .typeTabs.segments button {flex-direction:column;gap:1px;min-height:62px;font-size:15px}
+  .chapterCourse .filter {display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr)}
+  .chapterCourse .filter .search {grid-column:1/-1}
+  .chapterCourse .filter select[data-filter=chapter] {max-width:100%}
+  .chapterCourse .filter select {width:100%}
+  .chapterCourse .javaCode,.chapterCourse .javaOption {font-size:calc(var(--size) - 3px);--java-gutter:2.95em}
+  .chapterCourse .javaEditor {font-size:max(16px,calc(var(--size) - 2px))}
+  .chapterCourse .myDraft {width:100%}
+}
+@container(max-width:360px){
+  .chapterCourse .typeTabs.segments button {font-size:14px;padding-inline:1px}
+  .chapterCourse .hero .heading .paper {padding-inline:5px}
+}
+@container(max-width:310px){
+  .chapterCourse .typeTabs.segments button {font-size:13px;min-height:46px}
+  .chapterCourse .typeTabs.segments {gap:1px}
+  .chapterCourse .filter select {padding-inline:3px;font-size:13px}
+  .exceptionFlow {font-size:13px}
+}
 .analysis p {color:var(--ink);margin:8px 0}
 .analysis small {line-height:1.65;font-size:13px}
 .analysis:has(+.workings) {border-radius:16px 16px 0 0;border-bottom:0}

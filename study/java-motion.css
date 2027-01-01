@@ -1,0 +1,284 @@
+.jm-player {
+  --jm-accent: #007e74;
+  --jm-blue: #32698d;
+  --jm-sky: #e7f4ff;
+  --jm-mono: Consolas, "SFMono-Regular", monospace;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: clamp(10px, 2.7vw, 18px);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html.dark .jm-player {
+  --jm-accent: #67e4d0;
+  --jm-blue: #aad9fa;
+  --jm-sky: #233f51;
+}
+
+.jm-player *, .jm-player *::before { box-sizing: border-box }
+.jm-head, .jm-progress, .jm-row, .jm-route, .jm-meter, .jm-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.jm-head { justify-content: space-between; margin-bottom: 10px }
+.jm-head b { font-size: 16px; font-weight: 650 }
+.jm-head span, .jm-progress span { color: var(--secondary); flex: none; font-size: 13px }
+.jm-player .jm-controls button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  font: inherit;
+  font-weight: 600;
+  min-height: 39px;
+  padding: 4px 0;
+  border: 0;
+  background: var(--wash);
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.jm-player .jm-controls button:disabled { opacity: .48; cursor: default }
+.jm-player .jm-controls button:enabled:hover { box-shadow: inset 0 0 0 1px var(--teal) }
+.jm-player .jm-controls .jm-play { background: #007d73; color: #fff }
+.jm-player.jm-running .jm-controls .jm-play { background: #305d78 }
+.jm-player :is(input,button):focus-visible { outline: 2px solid var(--teal); outline-offset: 2px }
+.jm-progress { margin: 3px 0; gap: 12px }
+.jm-progress span { min-width: 55px; text-align: right }
+.jm-player .jm-progress input[type=range] {
+  appearance: auto;
+  width: 0;
+  min-width: 0;
+  flex: 1;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  accent-color: var(--teal);
+}
+.jm-player .jm-progress input::after { content: none }
+.jm-source, .jm-console {
+  font: 13px/1.6 var(--jm-mono);
+  background: #2b2b2b;
+  color: #bfd0df;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.jm-source {
+  display: grid;
+  grid-template-columns: 3.1em minmax(0,1fr);
+  align-items: stretch;
+}
+.jm-source > span {
+  background: #323736;
+  color: #7cddcb;
+  padding: 10px 6px;
+  white-space: nowrap;
+  text-align: right;
+  border-right: 1px solid #4f5757;
+}
+.jm-player .jm-source code {
+  padding: 10px;
+  font: inherit;
+  font-variant-ligatures: none;
+  color: inherit;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jm-stage {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-content: center;
+  gap: 8px;
+  min-height: 112px;
+  padding: 16px 0;
+}
+.jm-stage .jm-row, .jm-stage .jm-route { align-items: stretch; gap: 5px }
+.jm-cell, .jm-link {
+  min-width: 0;
+  padding: 7px 4px;
+  background: var(--wash);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  text-align: center;
+}
+.jm-cell { flex: 1; display: grid; align-content: center }
+.jm-cell span { color: var(--secondary); font-size: 12px }
+.jm-cell b { font-size: 15px; font-weight: 650 }
+.jm-stage .jm-route { gap: 20px }
+.jm-route .jm-cell { position: relative }
+.jm-route .jm-cell + .jm-cell::before {
+  content: '→';
+  position: absolute;
+  top: 50%;
+  left: -21px;
+  width: 20px;
+  transform: translateY(-50%);
+  color: var(--secondary);
+}
+.jm-link {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.jm-link b { color: var(--teal); font-size: 16px }
+.jm-done { background: var(--jm-sky); color: var(--jm-blue); border-color: transparent }
+.jm-now {
+  background: var(--tint);
+  border-color: var(--teal);
+  color: var(--jm-accent);
+  animation: jm-highlight .28s ease-out;
+}
+.jm-hot { color: var(--jm-accent); font-weight: 600 }
+.jm-meter { font-size: 13px; min-height: 22px }
+.jm-meter b { text-align: right; min-width: 3em }
+.jm-track {
+  flex: 1;
+  height: 10px;
+  background: var(--wash);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.jm-track > div { height: 100%; background: #64a2c8; border-radius: inherit }
+.jm-hot .jm-track > div { background: var(--teal); transform-origin: left; animation: jm-fill .3s ease-out }
+.jm-bars { display: flex; gap: 5px; font-size: 13px; text-align: center }
+.jm-bars > div { flex: 1; min-width: 0 }
+.jm-bars > div > div {
+  height: 80px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--wash);
+  border-radius: 4px;
+}
+.jm-bars > div > div > div { width: 100%; background: #64a2c8; border-radius: 4px }
+.jm-bars .jm-hot > div > div {
+  min-height: 2px;
+  background: var(--teal);
+  transform-origin: bottom;
+  animation: jm-rise .36s ease-out;
+}
+.jm-bars span { color: var(--secondary); font-size: 12px }
+.jm-days { align-self: center; color: var(--secondary); font-size: 13px }
+.jm-date { padding: 0; overflow: hidden }
+.jm-date span { background: var(--jm-sky); color: var(--jm-blue); padding: 3px 0 }
+.jm-date b { font-size: 23px; padding: 6px 0; color: var(--jm-accent); animation: jm-highlight .28s ease-out }
+.jm-story { border-top: 1px solid var(--rule); padding-top: 12px; color: var(--secondary) }
+.jm-story > b { display: block; color: var(--ink); margin-bottom: 4px; font-size: 15px }
+.jm-console { margin-top: 12px; padding: 9px 12px; color: #bfead7 }
+.jm-console > span { color: #adc0ce; font-size: 12px }
+.jm-console > div { white-space: pre-wrap; max-height: 6.4em; overflow: auto; color-scheme: dark }
+.jm-table {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 2px;
+  width: min(100%, 420px);
+  margin: auto;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.jm-table > * { border-radius: 4px }
+.jm-table > b { color: var(--secondary) }
+.jm-table > span { background: var(--wash) }
+.jm-table .jm-product { color: var(--jm-blue); background: var(--jm-sky) }
+.jm-table .jm-factor { color: var(--jm-accent); background: var(--tint) }
+.jm-table .jm-current {
+  color: white;
+  background: #007d73;
+  font-weight: 700;
+  animation: jm-highlight .2s ease-out;
+}
+.jm-sum {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--secondary);
+}
+.jm-sum .jm-cell { color: var(--ink) }
+.jm-test {
+  padding: 6px;
+  background: var(--wash);
+  color: var(--secondary);
+  text-align: center;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.jm-test.jm-match { background: var(--tint); color: var(--jm-accent); font-weight: 700 }
+.jm-array {
+  display: flex;
+  gap: 5px;
+  text-align: center;
+  line-height: 1.65;
+}
+.jm-array > div {
+  flex: 1;
+  min-width: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  padding-block: 3px;
+  border-radius: 6px;
+  background: var(--wash);
+  border: 1px solid transparent;
+}
+.jm-array b { display: block; font-size: 15px }
+.jm-array .jm-axis {
+  position: relative;
+  height: 72px;
+  margin: 5px 0;
+}
+.jm-array .jm-axis::before {
+  content: '';
+  position: absolute;
+  inset: var(--jm-zero) 0 auto;
+  height: 1px;
+  background: var(--rule);
+}
+.jm-axis > div {
+  position: absolute;
+  width: 55%;
+  left: 22.5%;
+  background: var(--muted, #758796);
+  border-radius: 3px;
+}
+.jm-array .jm-fixed { background: var(--jm-sky); color: var(--jm-blue) }
+.jm-fixed .jm-axis > div { background: #5d9cc3 }
+.jm-array .jm-selected { background: var(--tint); color: var(--jm-accent); border-color: var(--teal) }
+.jm-selected .jm-axis > div { background: var(--teal); animation: jm-highlight .24s ease-out }
+
+@container (max-width: 345px) {
+  .jm-stage .jm-row, .jm-controls, .jm-bars { gap: 3px }
+  .jm-stage .jm-route { gap: 12px }
+  .jm-route .jm-cell + .jm-cell::before { left: -13px; width: 12px; font-size: 11px }
+  .jm-cell { padding-inline: 1px }
+  .jm-cell b, .jm-player .jm-controls button { font-size: 13px }
+  .jm-cell span { font-size: 11px }
+  .jm-date b { font-size: 19px }
+  .jm-source { grid-template-columns: 2.5em minmax(0,1fr) }
+  .jm-player .jm-source code { padding-inline: 7px }
+  .jm-days { font-size: 12px }
+}
+
+@keyframes jm-highlight { from { opacity: .5; transform: translateY(4px) } }
+@keyframes jm-fill { from { transform: scaleX(.8) } }
+@keyframes jm-rise { from { transform: scaleY(0) } }
+@media (prefers-reduced-motion: reduce) {
+  .jm-player * { animation: none !important; transition: none !important }
+}

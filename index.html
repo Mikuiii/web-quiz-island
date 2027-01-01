@@ -160,7 +160,7 @@ mark.limit{--marker:#ffedbd;--word:#924805;--stroke:#f1be55;white-space:nowrap}
 @container(max-width:380px){.film-controls{gap:5px}}
 @container(max-width:300px){.film-time{display:none}}
 </style>
-<link rel="stylesheet" href="./island.css?v=coast1">
+<link rel="stylesheet" href="./island.css?v=java1">
 <header class="wrap top row">
   <a class="logo" href="?" aria-label="刷题岛，返回选课页" title="返回选课页"><img src="figures/island-mark.webp" alt="" width="46" height="44">刷题岛</a>
   <nav id="tabs" class="tabs" aria-label="刷题导航"></nav>
@@ -251,7 +251,10 @@ const courses={
  os:{name:'操作系统',count:410,icon:'Cpu',types:choiceTypes,mix:[15,2,3],
      integrity:'sha384-VvuKsJXx3Y/uppDWq72YiXXkX653v+zIUJ9ZMRyftFS77mpXzdI9cDsk0i0xFjGR'},
  marx:{name:'马克思主义原理',count:308,icon:'BookOpen',types:['全部题型','单选题','多选题','判断题'],mix:[10,6,4],
-       integrity:'sha384-dk0k0VVLpPTA1t+Ztb0vWBKUWF5/KGFTYMhKwTheoJGHLyMnUuxMDutUnfUnUdku'}
+       integrity:'sha384-dk0k0VVLpPTA1t+Ztb0vWBKUWF5/KGFTYMhKwTheoJGHLyMnUuxMDutUnfUnUdku'},
+ java:{name:'Java 基础',count:174,types:[...choiceTypes,'简答题','编程题'],mix:[7,6,7],
+       topics:'第 1–7、10、11 章',asset:'./courses/java.js?v=1',
+       integrity:'sha384-NblFwOWxORgFtCSfqRMLm/SucoqVx6y7Ltyfqw/62+PQA7JQRxgX5SN1CkbfwVzK'}
 };
 const course=new URLSearchParams(location.search).get('course');
 const landing=!Object.hasOwn(courses,course);
@@ -264,7 +267,8 @@ async function loadCourse(){
  while(true){
   app.innerHTML='<div class="empty" role="status">正在加载题库…</div>';
   try{
-   await loadAsset(`courses/${course}.js`,config.integrity);
+   if(config.asset)await requestScript(config.asset,location.protocol==='file:'?null:config.integrity);
+   else await loadAsset(`courses/${course}.js`,config.integrity);
    if(window.quizData?.bank?.length===config.count)return window.quizData;
   }catch{
    // Wait for an explicit retry before touching any saved progress.
@@ -274,10 +278,10 @@ async function loadCourse(){
  }
 }
 const {types}=config;
-const {bank,clozeText}=await loadCourse();
+const {bank,clozeText,chapters}=await loadCourse();
 const byType=!!config.mix;
 const papers=byType?types:['全部试卷','测试一','测试二'];
-const shortTypes=types.slice(1).map(t=>t.replace(/题$/,''));
+const shortTypes=byType?config.mix.map((_,i)=>types[i+1].replace(/题$/,'')):[];
 const all=bank.map((_,i)=>i), key=`quiz-island:${course}:v1`;
 // Saved progress uses array indices. Sort only the display order.
 if(course==='os')all.sort((i,j)=>bank[i].p-bank[j].p||bank[i].n-bank[j].n);
@@ -285,6 +289,16 @@ let state={paper:1,mode:byType?'random':'seq',sessions:{},star:{},wrong:{},dark:
 let savedRaw=null,stale=false;
 if(!landing){
  try{savedRaw=localStorage.getItem(key);Object.assign(state,JSON.parse(savedRaw))}catch{storage=false}
+}
+if(chapters){
+ state.chapter??=0;
+ state.lab??={};
+ tabs.code=['NotebookPen','代码<span class="labLong">练习</span>'];
+ document.body.classList.add('chapterCourse');
+ for(const name of ['java-motion','java-lab']){
+  const css=document.createElement('link');
+  css.rel='stylesheet';css.href='./study/'+name+'.css?v=1';document.head.append(css);
+ }
 }
 let page=landing?'home':'practice',session,id,q,autoTimer,toastTimer,pause=false,filter,results=[],revealed=false;
 function showCourses(){
@@ -302,7 +316,7 @@ function showCourses(){
   <div class="islandSum"><b id="islandTotal">—</b>题</div>
   <p><span>今日刷了 <b id="islandToday">—</b> 题</span><i></i><span><b id="islandLearned">—</b> 人已学</span></p>`;
  const links=entries.map(([key,c])=>{
-  const topics=c.mix?c.types.slice(1).map(t=>t.slice(0,-1)).join('、'):'测试一、测试二';
+  const topics=c.topics||(c.mix?c.types.slice(1).map(t=>t.slice(0,-1)).join('、'):'测试一、测试二');
   return `<a class="course ${key}" href="?course=${key}">
    <span class="courseIcon" aria-hidden="true"></span>
    <span class="courseLabel"><strong>${c.name}</strong><small>${c.count} 题 · ${topics}</small></span>
@@ -334,16 +348,21 @@ function warnStorage(text){
  const warning=document.createElement('div');warning.id='warning';warning.className='warning';warning.textContent=text;document.body.prepend(warning);
 }
 function save(){
- if(landing||stale)return;
+ if(landing||stale)return false;
  try{
   if(localStorage.getItem(key)!==savedRaw){stale=true;warnStorage('其他标签页已更新记录，请刷新本页后继续。');return}
   const next=JSON.stringify(state);localStorage.setItem(key,next);savedRaw=next;
+  return true;
  }catch{storage=false;warnStorage('浏览器未能保存进度，请在设置中导出备份。')}
 }
 window.addEventListener('storage',e=>{if(!landing&&e.key===key&&e.newValue!==savedRaw){stale=true;warnStorage('其他标签页已更新记录，请刷新本页后继续。')}});
 function shuffle(list){for(let i=list.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}return list}
 function create(ids,title){return {ids,title,pos:0,answers:{},drafts:{},seconds:0}}
 const paperIds=p=>all.filter(i=>!p||bank[i].p===p);
+function practiceIds(p,chapter){
+ const ids=paperIds(p);
+ return chapter?ids.filter(i=>bank[i].chapter===chapter):ids;
+}
 function updateOsProgress(progress){
  if(course!=='os'||progress.osBankSize===bank.length)return;
  const oldSize=progress.osBankSize??273;
@@ -415,9 +434,10 @@ function swapBlank(){
  delete session.drafts[id];go(session.pos);
 }
 function activate(reset=false){
- const k=state.mode==='custom'?'custom':state.paper+state.mode;
+ const scope=chapters&&state.chapter?'@'+state.chapter:'';
+ const k=state.mode==='custom'?'custom':state.paper+state.mode+scope;
  if(!state.sessions[k]||reset){
-  const ids=paperIds(state.paper);
+  const ids=practiceIds(state.paper,state.chapter);
   if(state.mode==='cloze')state.sessions[k]=newClozeRound(state.paper,state.sessions[k]);
   else state.sessions[k]=create(byType||state.mode==='random'?shuffle(ids):ids);
  }
@@ -458,18 +478,58 @@ function theme(){
  document.querySelector('meta[name=theme-color]').content=state.dark?'#14242a':'#ffffff';
  $('tools').innerHTML=tool('dark',state.dark?'Sun':'Moon',state.dark?'浅色模式':'深色模式','moon')+tool('settings','Settings','练习设置');
 }
+let lab=null,labKey=null,labLoad;
+function openLab(name='list'){
+ clearTimeout(autoTimer);
+ sheet.close();page='code';labKey=name;
+ render();window.scrollTo(0,0);
+}
+async function renderLab(){
+ const selected=labKey;
+ app.innerHTML='<p class="empty" role="status">正在打开代码练习…</p>';
+ try{
+  if(!labLoad){
+   const get=path=>requestScript('./'+path+'.js?v=1');
+   labLoad=Promise.all([
+    get('java-runtime/codemirror').then(()=>get('study/java-editor')),
+    get('study/java-guides'),get('study/java-runner'),get('study/java-lab')
+   ]);
+  }
+  await labLoad;
+  if(page!=='code'||selected!==labKey)return;
+  lab=window.javaLab.mount({app,bank,chapters,state,selected,save,openLab,javaTokens,javaCode,icon,esc,toast,maxDraft,modal});
+ }catch(error){
+  labLoad=null;
+  console.error(error);
+  if(page==='code')app.innerHTML='<div class="empty">代码练习加载失败，请检查网络。'+btn('code','重新加载','btn')+'</div>';
+ }
+}
 function render(){
+ if(lab){lab.destroy();lab=null}
+ if(chapters){
+  const url=new URL(location.href);
+  const current=url.searchParams.get('lab');
+  if(page==='code')url.searchParams.set('lab',labKey);
+  else url.searchParams.delete('lab');
+  if(current!==url.searchParams.get('lab'))history.replaceState(null,'',url);
+ }
  document.body.dataset.page=page;
  if(page!=='practice')disposeFilm();
  const active=['taking','result'].includes(page)?'exam':page;
  theme();$('tabs').innerHTML=Object.entries(tabs).map(([k,[ic,n]])=>btn(k,icon(ic)+n+(k==='errors'?'<span class="wide" style="margin-left:-7px">本</span>':''),active===k?'active':'',active===k?'aria-current="page"':'')).join('');
  document.querySelector('.hero').style.display=['practice','taking'].includes(page)?'':'none';
+ if(page==='code')return renderLab();
  if(page==='exam')return examHome();
  if(page==='taking')return examQuestion();
  if(page==='result')return resultPage();
  if(page!=='practice')return collection();
  const m=modes[state.mode],paper=state.mode==='custom'?papers[q.p]:papers[state.paper];
- $('hero').innerHTML=`<div class="row heading"><h1>${config.name}</h1>${byType?'':btn('paper',paper+down,'paper')}</div><div class="row mode">${btn('mode',icon(m[0])+(session.title||m[1])+down)}${divider}${btn('timer',icon(pause?'Play':'Clock3')+`<span id="clock">${format(session.seconds)}</span>`,'timer',`aria-label="${pause?'继续计时':'暂停计时'}"`)}</div>`;
+ let picker=byType?'':btn('paper',paper+down,'paper');
+ if(chapters){
+  const chapter=state.mode==='custom'?q.chapter:state.chapter;
+  picker=btn('chapters',(chapter?'第 '+chapter+' 章':'全部章节')+down,'paper');
+ }
+ $('hero').innerHTML=`<div class="row heading"><h1>${config.name}</h1>${picker}</div><div class="row mode">${btn('mode',icon(m[0])+(session.title||m[1])+down)}${divider}${btn('timer',icon(pause?'Play':'Clock3')+`<span id="clock">${format(session.seconds)}</span>`,'timer',`aria-label="${pause?'继续计时':'暂停计时'}"`)}</div>`;
  draw();
 }
 const letters='ABCDE';
@@ -480,15 +540,33 @@ function toggleLetter(value='',letter){
  return value.includes(letter)?value.replace(letter,''):[...value,letter].sort().join('');
 }
 function choiceText(x,value){
- if(!x.o.length||course==='os'||course==='marx')return value;
+ if(!x.o.length||course==='os'||course==='marx'||(chapters&&x.p===1))return value;
  return value+'. '+x.o[letters.indexOf(value)];
 }
 function correct(i,value){
- const item=bank[i];if(item.o.length)return value===item.a;
+ const item=bank[i];
+ if(item.selfCheck)return value==='已掌握';
+ if(item.o.length)return value===item.a;
  if(byType){
-  const normalize=text=>text.normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+  const normalize=text=>{
+   const normalized=text.normalize('NFKC').replace(/\s+/g,'');
+   return item.caseSensitive?normalized:normalized.toLowerCase();
+  };
+  if(item.stringLiteral){
+   const literal=value.replace(/[“”]/g,'"').replace(/^(['"])(.*)\1$/,'$2');
+   return literal===item.a.slice(1,-1);
+  }
   if(item.blanks){
    const parts=value.split('、');
+   if(item.unordered){
+    const remaining=item.blanks.slice();
+    for(const part of parts){
+     const at=remaining.findIndex(group=>group.some(a=>normalize(a)===normalize(part)));
+     if(at<0)return false;
+     remaining.splice(at,1);
+    }
+    return !remaining.length;
+   }
    return parts.length===item.blanks.length&&item.blanks.every((group,j)=>group.some(a=>normalize(a)===normalize(parts[j])));
   }
   const typed=normalize(value);
@@ -510,9 +588,12 @@ function voyage(pos,count){
 }
 function typeTabs(){
  if(!byType)return '';
+ const chapter=state.mode==='custom'?0:state.chapter;
  const choices=types.slice(1).map((name,j)=>{
   const p=j+1,selected=state.mode!=='custom'&&state.paper===p;
-  const label=`${name}<small>${paperIds(p).length}</small>`;
+  const count=practiceIds(p,chapter).length;
+  if(!count)return '';
+  const label=`${name}<small>${count}</small>`;
   return btn('type:'+p,label,selected?'chosen':'',`aria-pressed="${selected}"`);
  });
  return `<div class="segments typeTabs" role="group" aria-label="选择练习题型">${choices.join('')}</div>`;
@@ -535,7 +616,72 @@ function stemTable(x){
  });
  return `<div class="stemTable"><table>${rows.join('')}</table></div>`;
 }
+// Tokenize the source before escaping it. Text written in the editor stays plain text.
+function javaTokens(source){
+ const tokens=/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?(?:"""|$)|"(?:\\[^\n]|[^"\\\n])*"?|'(?:\\[^\n]|[^'\\\n])*'?|@[\w$]+|[A-Za-z_$][\w$]*|0[xX][\da-fA-F_]+[Ll]?|0[bB][01_]+[Ll]?|\d[\d_]*(?:\.[\d_]*)?(?:[eE][+-]?[\d_]+)?[fFdDlL]?|[^\S\n]+|\n|./gu;
+ const keywords=/^(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|false|final|finally|float|for|goto|if|implements|import|instanceof|int|interface|long|native|new|null|package|private|protected|public|record|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|true|try|var|void|volatile|while|yield|,|;)$/;
+ const parts=source.match(tokens)||[];
+ const fields=new Set();
+ const classes=new Set();
+ let previous='',before='',fieldDeclaration=false;
+ return parts.map((token,i)=>{
+  if(!token.trim())return token;
+  let style='';
+  const next=parts[i+1]?.trim()||parts[i+2];
+  if(token.startsWith('//')||token.startsWith('/*'))style='comment';
+  else if(token.startsWith('"')||token.startsWith("'"))style='literal';
+  else if(/^\d/.test(token))style='number';
+  else if(token.startsWith('@'))style='annotation';
+  else if(keywords.test(token))style='keyword';
+  else if(/^[A-Za-z_$]/.test(token)){
+   if(previous==='class'||previous==='record')classes.add(token);
+   const type=/^(?:[A-Z]\w*|int|double|float|boolean|byte|char|short|long|void|\]|\>)$/.test(previous);
+   if(next==='('&&previous!=='new'&&(type||classes.has(token)))style='method';
+   else if(next!=='('){
+    const declared=fieldDeclaration&&type&&/^(?:;|=|,)$/.test(next);
+    const member=previous==='.'&&(before==='this'||before==='super'||before==='System'||/^[a-z]/.test(token));
+    if(declared||member)fields.add(token);
+    if(declared||member||(!type&&fields.has(token)))style='field';
+   }
+  }
+  if(/^(?:private|protected|public)$/.test(token))fieldDeclaration=true;
+  if(/^[;{}(]$/.test(token))fieldDeclaration=false;
+  if(style!=='comment'){before=previous;previous=token}
+  if(!style)return esc(token);
+  return token.split('\n').map(line=>`<span class="${style}">${esc(line)}</span>`).join('\n');
+ }).join('');
+}
+function javaCode(source){
+ const lines=javaTokens(source).split('\n');
+ const html=lines.map(line=>`<span class="sourceLine">${line}</span>`).join('\n');
+ return `<pre class="javaCode"><code>${html}</code></pre>`;
+}
+function optionText(x,text){
+ return x.codeOptions?`<code class="javaOption">${javaTokens(text)}</code>`:esc(text);
+}
+function syncEditor(input){
+ const editor=input.closest('.javaEditor');
+ const mirror=editor.querySelector('.javaMirror');
+ const gutter=editor.querySelector('.gutter');
+ const code=input.value;
+ mirror.innerHTML=javaTokens(code)+'\n';
+ const count=code.split('\n').length;
+ gutter.textContent=Array.from({length:count},(_,i)=>i+1).join('\n');
+ function syncPosition(){
+  mirror.style.transform=`translate(${-input.scrollLeft}px,${-input.scrollTop}px)`;
+  gutter.style.transform=`translateY(${-input.scrollTop}px)`;
+ }
+ input.onscroll=syncPosition;
+ syncPosition();
+}
 function stem(x){
+ if(x.chapter&&x.q.includes('\n')){
+  const [title,...rest]=x.q.split('\n');
+  const header=`<h2 class="stem">${esc(title)}</h2>`;
+  if(x.selfCheck)return header+`<div class="stem requirements">${esc(rest.join('\n'))}</div>`;
+  const end=rest.at(-1)==='}'?'':`<h2 class="stem">${esc(rest.pop())}</h2>`;
+  return header+javaCode(rest.join('\n'))+end;
+ }
  if(x.accept)return `<h2 class="stem cloze">${esc(x.q).replace('______','<span class="hole">______</span>')}</h2>`;
  if(!x.table)return `<h2 class="stem">${esc(x.q)}</h2>`;
  const [before,after]=x.q.split('\n');
@@ -574,7 +720,7 @@ function options(x,selected,show=false){
   let mark=on?'picked':'';
   if(show)mark=right?(selected&&!on?'right missed':'right'):on?'wrong':'';
   const badge=show&&mark?icon(right?'Check':'X'):'';
-  return btn((taking?'pick:':'choose:')+letter,`<span class="letter">${letter}</span><span class="value">${esc(text)}</span>${badge}`,'option '+mark,show?'disabled':`aria-pressed="${on}"`);
+  return btn((taking?'pick:':'choose:')+letter,`<span class="letter">${letter}</span><span class="value">${optionText(x,text)}</span>${badge}`,'option '+mark,show?'disabled':`aria-pressed="${on}"`);
  }).join('');
 }
 let activeFilm=null,filmsLoaded=false;
@@ -604,21 +750,30 @@ function markStudyWords(node,words,qualifiers){
  }).join('');
 }
 function showStudy(){
- if(!byType||page!=='practice'||!window.studyData)return;
+ if(!byType||page!=='practice')return;
  const answered=session?.answers?.[id]!=null, reading=state.mode==='read';
- const words=window.studyData.cues[id];
+ const words=q.cues||window.studyData?.cues[id];
  if(!words)return;
  app.querySelectorAll('.stem').forEach(node=>markStudyWords(node,words,true));
  const explanation=app.querySelector('.analysis');
  if(!explanation)return;
+ if(chapters&&window.javaMotion?.has(q)){
+  if(!activeFilm){
+   const host=document.createElement('div');
+   host.className='javaDemo';
+   explanation.after(host);
+   const player=window.javaMotion.mount(host,q,javaTokens);
+   activeFilm={id,host,destroy:()=>player.destroy()};
+  }else if(!activeFilm.host.isConnected)explanation.after(activeFilm.host);
+ }
  const detail=explanation.querySelector('p:last-of-type');
- if(q.e&&detail?.textContent===q.e){
+ if(!q.selfCheck&&q.e&&detail?.textContent===q.e){
   const solutions=q.o.length?[...q.a].map(c=>q.o[letters.indexOf(c)]):[q.a];
   const terms=solutions.filter(v=>v.length>=2&&v.length<=14&&!['正确','错误'].includes(v));
   markStudyWords(detail,[...terms,...words],false);
  }
  if(!answered||reading)return;
- const lesson=window.studyData.lessons[id];
+ const lesson=window.studyData?.lessons[id];
  if(!lesson||!filmsLoaded)return;
  // A favourite or timer change redraws the question. Keep the playhead in place.
  if(activeFilm){
@@ -633,6 +788,10 @@ function showStudy(){
  catch(error){host.remove();console.warn('Animation unavailable',error)}
 }
 function loadStudy(){
+ if(chapters){
+  requestScript('./study/java-motion.js?v=1').then(showStudy).catch(()=>{});
+  return;
+ }
  const scenes={network:['net-film'],os:['ram-film','cpu-film'],marx:['marx-film']};
  if(!Object.hasOwn(scenes,course))return;
  const get=name=>requestScript('./study/'+name+'.js?v=20261231.2');
@@ -640,29 +799,73 @@ function loadStudy(){
  Promise.all(['player',...scenes[course]].map(get)).then(()=>{filmsLoaded=true;showStudy()}).catch(()=>{});
 }
 
+const maxDraft=16000;
+function writtenInput(draft,reading,show){
+ if(reading)return '';
+ const code=q.t==='编程题';
+ const label=code?'我的代码':'我的回答';
+ if(show){
+  if(!draft?.trim())return '';
+  return `<details class="myDraft" open><summary>${label}</summary>${code?javaCode(draft):`<pre class="writtenText">${esc(draft)}</pre>`}</details>`;
+ }
+ const hint=code?'写下代码，点「代码练习」继续编辑和运行':'写下你的回答，或先口述要点';
+ const input=`<textarea id="written" ${code?'class="codeInput" wrap="off"':''} rows="${code?10:5}" maxlength="${maxDraft}" aria-label="${label}" placeholder="${hint}" autocapitalize="off" autocorrect="off" spellcheck="false">
+${esc(draft||'')}</textarea>`;
+ if(!code)return input;
+ return `<div class="javaEditor">
+   <pre class="gutter" aria-hidden="true"></pre>
+   <div class="typingArea"><pre class="javaMirror" aria-hidden="true"></pre>${input}</div>
+ </div>`;
+}
+function writtenAnalysis(answered){
+ const code=q.t==='编程题';
+ const result=answered?session.answers[id]:'';
+ const note=answered?`<span class="${verdict(id)==='right'?'positive':'negative'}">自评 · ${esc(result)}</span>`:'';
+ const flow=q.flow?`<div class="exceptionFlow">
+   <strong>执行 try</strong><span>↓ 是否发生异常</span>
+   <div class="paths"><div>没有异常<br>↓<br>正常结束</div><div>匹配异常<br>↓<br>执行 catch</div><div>未匹配<br>↓<br>准备上抛</div></div>
+   <strong>↓ 执行 finally（若有）</strong><span>↓ 继续后续代码或向上抛出异常</span>
+ </div>`:'';
+ const review=state.mode==='read'||answered?'':`<div class="selfReview">
+  <small>对照后自评，需复习的题会进入错题本。</small>
+  <div>${btn('assess:review','需复习','btn')}${btn('assess:mastered','已掌握','btn primary')}</div>
+ </div>`;
+ return `<section class="analysis reference" aria-live="polite">
+  <div class="row"><h3 class="positive">${icon('BookOpen')}${code?'参考代码':'参考答案'}</h3>${gap}${note}</div>
+  ${code?javaCode(q.a):`<pre class="writtenText">${esc(q.a)}</pre>`}${flow}
+  <p>${esc(q.e)}</p>${review}
+ </section>`;
+}
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
  if(activeFilm&&(!answered||reading||activeFilm.id!==id))disposeFilm();
  const selected=answers[id],star=!!state.star[id],last=pos===ids.length-1;
  const multi=multiple(q),value=selected??drafts[id]??'';
- const body=q.o.length?options(q,value,show):`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;
+ let body;
+ if(q.selfCheck)body=writtenInput(q.p===5?state.lab[id]?.text:drafts[id],reading,show);
+ else if(q.o.length)body=options(q,value,show);
+ else body=`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;
  const forward=multi&&value&&!show?btn('submitMulti','提交答案','btn primary'):btn('next',last?'查看总结':('下一题'+icon('ChevronRight')),'btn primary');
- const center=reading?btn('mode',icon('BookOpen')+'背题模式','btn reveal'):show?btn('retry',icon('RotateCcw')+'重新作答','btn reveal'):btn('reveal',icon('Eye')+'查看答案','btn reveal');
+ const center=reading?btn('mode',icon('BookOpen')+'背题模式','btn reveal'):show?btn('retry',icon('RotateCcw')+'重新作答','btn reveal'):btn('reveal',icon('Eye')+(q.selfCheck?'对照答案':'查看答案'),'btn reveal');
  const tag=byType&&state.mode!=='custom'&&!(course==='os'&&multi)?'':`<span class="tag">${kind(q)}</span>`;
  app.innerHTML=`${typeTabs()}${session.record?btn('detail:'+session.record,icon('ArrowLeft','tiny')+'返回本场考试','return'):''}<div class="meta row">${tag}<span class="index"><b>${pos+1}</b> / ${ids.length}</span>${gap}${btn('star',icon('Star')+(star?'已收藏':'收藏'),star?'saved':'',`aria-pressed="${star}"`)}${divider}${btn('card',icon('LayoutGrid')+'答题卡')}</div>
  ${voyage(pos,ids.length)}
+ ${chapters?`<div class="blankSource">${questionLabel(q)}${q.p===5?btn('lab:'+id,icon('Play','tiny')+'代码练习','openLab'):''}</div>`:''}
  ${q.accept?`<div class="blankSource">${papers[q.p]} · 单选改编 · 第 ${q.n} 题</div>`:''}
  ${stem(q)}${figures(id)}${multi&&!show?'<p class="multiHint">可选多项，全部选对才得分</p>':''}<div class="answers${q.accept?' clozeForm':multi?' multiple':''}">${body}</div>
  ${q.accept&&state.mode==='cloze'?`<div class="blankTools">${!answered?btn('swapBlank',icon('RefreshCw')+'换个问法'):''}${gap}${btn('newRound',icon('Shuffle')+'换一轮')}</div>`:''}
  ${show?analysis(answered):''}
  <div class="actionbar">${btn('prev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')}${center}${forward}</div>`;
+ const editor=app.querySelector('.codeInput');
+ if(editor)syncEditor(editor);
  showStudy();
 }
 function analysis(answered){
+ if(q.selfCheck)return writtenAnalysis(answered);
  const right=verdict(id)==='right',title=!answered?'答案解析':right?'回答正确':'回答错误';
  const answer=choiceText(q,q.a);
- const ref=q.source?questionLabel(q):`${papers[q.p]} · 第 ${q.n} 题`;
- const from=byType?'复习题答案与补充解析':q.p===1?'原卷答案与解析':'参考答案与补充解析';
+ const ref=chapters?'Java 基础课后习题':q.source?questionLabel(q):`${papers[q.p]} · 第 ${q.n} 题`;
+ const from=chapters?'参考答案与解析':byType?'复习题答案与补充解析':q.p===1?'原卷答案与解析':'参考答案与补充解析';
  const source=bank[id];
  const details=q.accept?`<p>${esc(q.q).replace('______',()=>`<b class="positive">${esc(answer)}</b>`)}</p><details class="original"><summary>查看原单选题</summary><b>${esc(source.q)}</b><ol type="A">${source.o.map((o,j)=>`<li class="${letters[j]===source.a?'positive':''}">${esc(o)}</li>`).join('')}</ol>原题答案：${source.a}<p>${esc(source.e)}</p><small>${from}</small></details>`:`${q.e?`<p>${esc(q.e)}</p>`:''}<small>${ref} · ${from}</small>`;
  const label=answered||q.e?`<h3 class="${answered&&!right?'negative':'positive'}">${icon(!answered?'Lightbulb':right?'CircleCheck':'CircleX')}${title}</h3>${gap}`:'';
@@ -676,10 +879,15 @@ function choose(letter){
  save();draw();
 }
 function submit(value){
- if(state.mode==='read'||revealed||session.answers[id]!=null)return;
+ if(state.mode==='read'||session.answers[id]!=null)return;
+ if(q.selfCheck){
+  if(!revealed||!['已掌握','需复习'].includes(value))return;
+ }else if(revealed)return;
  if(!value.trim())return toast('请先填写答案');
  if(q.blanks&&!completeBlank(q,value))return toast('请在每一空填入一个答案');
- session.answers[id]=value.trim();delete session.drafts[id];const ok=verdict(id)==='right';
+ session.answers[id]=q.stringLiteral?value:value.trim();
+ if(!q.selfCheck)delete session.drafts[id];
+ const ok=verdict(id)==='right';
  if(ok)delete state.wrong[id];else state.wrong[id]=true;
  if(!ok&&q.accept)(state.wrongVariants??={})[id]=session.variants[id];
  else if(state.wrongVariants)delete state.wrongVariants[id];
@@ -692,6 +900,10 @@ function showFeedback(){
  requestAnimationFrame(()=>{
   const el=document.querySelector('.analysis');
   if(!el)return;
+  if(q.selfCheck){
+   el.scrollIntoView({block:'start'});
+   return;
+  }
   const bar=document.querySelector('.actionbar');
   const fixed=getComputedStyle(bar).position==='fixed';
   const demo=app.querySelector('.workings');
@@ -714,6 +926,14 @@ const menu=(act,ic,title,desc='',active=false)=>btn(act,icon(ic)+`<span>${title}
 function paperMenu(){
  const available=state.mode==='cloze'?clozeIds:paperIds;
  modal('切换试卷',[1,2,0].map(p=>menu('paperSet:'+p,'FileText',papers[p],`${available(p).length} 题`,state.mode!=='custom'&&state.paper===p)).join(''));
+}
+function chapterMenu(){
+ const rows=Object.entries({0:'全部章节',...chapters}).map(([key,name])=>{
+  const chapter=Number(key);
+  const count=practiceIds(0,chapter).length;
+  return menu('chapter:'+chapter,'BookOpen',chapter?`第 ${chapter} 章　${name}`:name,count+' 题',state.mode!=='custom'&&state.chapter===chapter);
+ });
+ modal('选择章节',rows.join(''));
 }
 function modeMenu(){
  const keys=byType?['random','read']:['seq','random','cloze','read'];
@@ -778,6 +998,14 @@ function settings(){
  applyZoom(pageZoom);
 }
 function showSource(){
+ if(chapters){
+  modal('题库与答案来源',`<p><b>《Java基础课后习题》</b></p>
+   <p>第 1～7、10、11 章原题共 170 道。选择 46 题、填空 47 题、判断 47 题、简答 20 题、编程 10 题。</p>
+   <p>第 2 章另有 4 道补充练习，包括九九乘法表、水仙花数、冒泡排序和数组最值。</p>
+   <p>第 1～4 章核对了配套答题版，其余章节由刷题岛补充参考答案和解析。明显的排版和代码拼写错误已订正。</p>
+   <p>多选须全部选对。并列填空可以交换顺序，流程类填空按题意填写。简答和编程可对照参考答案自评。进入「代码练习」可在浏览器里编译、运行和检查代码。</p>`);
+  return;
+ }
  if(byType){
   const counts=types.slice(1).map((type,index)=>`${type} ${paperIds(index+1).length} 道`);
   const multiCount=course==='os'?bank.filter(multiple).length:0;
@@ -802,12 +1030,13 @@ function report(isCard){
 }
 function visit(name){
  sheet.close();clearTimeout(autoTimer);page=name;state.resume=null;save();
- filter={p:0,t:0,term:'',old:false};render();window.scrollTo(0,0);
+ filter={p:0,t:0,chapter:0,term:'',old:false};render();window.scrollTo(0,0);
 }
 function collection(){
  const select=(k,opts)=>`<select aria-label="${opts[0]}" data-filter="${k}">${opts.map((v,j)=>`<option value="${j}" ${filter[k]===j?'selected':''}>${v}</option>`).join('')}</select>`;
  const segments=page==='errors'?`<div class="segments">${btn('scope:new','待复习 '+Object.keys(state.wrong).length,filter.old?'':'chosen')}${bank.some(x=>x.old)?btn('scope:old','原卷失分 '+bank.filter(x=>x.old).length,filter.old?'chosen':''):''}${btn('exam','考试记录 '+state.history.length)}</div>`:'';
- app.innerHTML=`<section class="collection"><div class="head row"><h2>${{bank:'全部题库',errors:'错题本',stars:'我的收藏'}[page]}</h2>${gap}${btn('run',icon('Play','tiny')+(byType?'随机练习':'开始练习'),'btn primary','id="start"')}</div>${segments}<div class="filter row"><label class="search">${icon('Search')}<input type="search" id="search" aria-label="搜索题目" placeholder="搜索题干、选项" value="${esc(filter.term)}"></label>${byType?'':select('p',papers)}${select('t',types)}</div><div id="list"></div></section>`;
+ const chapterFilter=chapters?`<select aria-label="全部章节" data-filter="chapter"><option value="0">全部章节</option>${Object.entries(chapters).map(([n,title])=>`<option value="${n}" ${filter.chapter===+n?'selected':''}>第 ${n} 章 · ${title}</option>`).join('')}</select>`:'';
+ app.innerHTML=`<section class="collection"><div class="head row"><h2>${{bank:'全部题库',errors:'错题本',stars:'我的收藏'}[page]}</h2>${gap}${btn('run',icon('Play','tiny')+(byType?'随机练习':'开始练习'),'btn primary','id="start"')}</div>${segments}<div class="filter row"><label class="search">${icon('Search')}<input type="search" id="search" aria-label="搜索题目" placeholder="搜索题干、选项" value="${esc(filter.term)}"></label>${chapterFilter}${byType?'':select('p',papers)}${select('t',types)}</div><div id="list"></div></section>`;
  list();
 }
 function listedQuestion(i){
@@ -815,20 +1044,22 @@ function listedQuestion(i){
  return variant==null?bank[i]:{...bank[i],...blanks[i][variant]};
 }
 function questionLabel(item){
+ if(chapters)return `第 ${item.chapter} 章 · ${chapters[item.chapter]} · ${item.extra?'补充练习':kind(item)} ${item.extra?item.n-2:item.n}`;
  const source=`${papers[item.p]} · 第 ${item.n} 题`;
  if(item.source)return `${kind(item)} · 第 ${item.n} 题 · ${esc(item.source)}`;
  return byType?source:`${source} · ${item.t}`;
 }
 function list(){
  let term=filter.term.trim().toLowerCase();
- results=paperIds(filter.p).filter(i=>{
+ results=practiceIds(filter.p,filter.chapter).filter(i=>{
   const x=listedQuestion(i);return (page==='bank'||(page==='stars'?state.star[i]:filter.old?x.old:state.wrong[i]))&&(!filter.t||x.t===types[filter.t])&&[x.q,...x.o].some(s=>s.toLowerCase().includes(term));
  });
  $('start').disabled=!results.length;
- const empty=term||filter.p||filter.t?'没有匹配的题目':page==='errors'?'暂无待复习的错题':'还没有收藏题目';
+ const filtered=term||filter.p||filter.t||filter.chapter;
+ const empty=filtered?'没有匹配的题目':page==='errors'?'暂无待复习的错题':'还没有收藏题目';
  $('list').innerHTML=`<div class="stats"><span>共 ${results.length} 题</span>${btn('practice',icon('ArrowLeft','tiny')+'返回练习')}</div>`+(results.length?results.map((i,j)=>{
   const item=listedQuestion(i);return btn('start:'+j,`<span class="entryText"><small>${questionLabel(item)}</small>${esc(item.q)}</span>${state.star[i]?icon('Star','positive'):''}${icon('ChevronRight','tiny')}`,'entry');
- }).join(''):`<div class="empty">${icon(tabs[page][0])}<p>${empty}</p>${btn(term||filter.p||filter.t?page:'practice',term||filter.p||filter.t?'清空筛选':'继续练习','btn')}</div>`);
+ }).join(''):`<div class="empty">${icon(tabs[page][0])}<p>${empty}</p>${btn(filtered?page:'practice',filtered?'清空筛选':'继续练习','btn')}</div>`);
 }
 function custom(ids,title,pos=0){
  if(!ids.length)return;
@@ -876,7 +1107,7 @@ function randomExamList(){
     <strong>${size} 题</strong>${mix.map(n=>`<span>${n}</span>`).join('')}
     <span class="earlier">${status}${icon('ChevronRight','tiny')}</span>`,'columns',`aria-label="${label}"`);
  });
- return `<p class="examNote">随机抽题，卷内不重复，满分 100 分。</p>
+ return `<p class="examNote">${chapters?'从全部章节的选择、填空和判断题中':''}随机抽题，卷内不重复，满分 100 分。</p>
   <div class="examSizes">
    <div class="columns labels"><span>题量</span>${shortTypes.map(t=>`<span>${t}</span>`).join('')}<span></span></div>
    ${rows.join('')}
@@ -915,7 +1146,7 @@ function examQuestion(){
  const {p,pos,answers,seconds}=exam,ids=examIds(exam),i=ids[pos],x=bank[i],selected=answers[i]??exam.drafts?.[i];
  $('hero').innerHTML=`<h1 class="examHeading">${examName(p)}</h1><div class="row mode">${btn('exam',icon('Pause')+'暂存退出')}${divider}<span class="row examClock">${icon('Clock3')}<span id="clock">${format(seconds)}</span></span></div>`;
  const body=x.o.length?options(x,selected):blankInputs(x,selected||'');
- const info=byType?`题库第 ${x.n} 题`:`${papers[x.p]} · 第 ${x.n} 题 · ${points(i)/10} 分`;
+ const info=chapters?`第 ${x.chapter} 章 · ${x.t} ${x.n}`:byType?`题库第 ${x.n} 题`:`${papers[x.p]} · 第 ${x.n} 题 · ${points(i)/10} 分`;
  app.innerHTML=`<div class="meta row"><span class="tag">${kind(x)}</span><span class="index"><b>${pos+1}</b> / ${ids.length}</span>${gap}${btn('examCard',icon('LayoutGrid')+'答题卡')}${divider}${btn('handIn',icon('ClipboardCheck')+'交卷','positive')}</div>
  ${voyage(pos,ids.length)}
  <div class="row examInfo">${info}${gap}<span id="answeredCount">已答 ${Object.keys(answers).length} 题</span></div>
@@ -947,7 +1178,7 @@ function submitPrompt(){
 }
 function grade(data){
  const ids=examIds(data),good=[],bad=[],missed=[];
- for(const i of ids){const a=data.answers[i];if(!a)missed.push(i);else if(correct(i,a.trim()))good.push(i);else bad.push(i)}
+ for(const i of ids){const a=data.answers[i];if(!a)missed.push(i);else if(correct(i,bank[i].stringLiteral?a:a.trim()))good.push(i);else bad.push(i)}
  return {...data,bad,missed,score:totalScore(good,ids.length)};
 }
 function finish(){
@@ -971,7 +1202,7 @@ function resultPage(){
  const filters={bad:`错题 ${r.bad.length}`,missed:`未答 ${r.missed.length}`,all:`全部 ${ids.length}`};
  const entries=(reviewTab==='all'?ids:r[reviewTab]).map(i=>{
   const x=bank[i],wrong=r.bad.includes(i),missed=!r.answers[i];
-  const options=x.o.length?`<ol type="A">${x.o.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'';
+  const options=x.o.length?`<ol type="A">${x.o.map(s=>`<li>${optionText(x,s)}</li>`).join('')}</ol>`:'';
   return `<details class="answerDetail"><summary><span class="row"><small>${questionLabel(x)}</small>${gap}<small class="${wrong?'negative':missed?'':'positive'}">${wrong?'答错':missed?'未答':'答对'}</small>${down}</span><span class="summaryStem">${esc(x.q)}</span></summary>${x.table?stemTable(x):''}${figures(i)}${options}<p>当时作答：${answerLabel(x,r.answers[i]??r.drafts?.[i])}</p><p class="positive">正确答案：${answerLabel(x,x.a)}</p>${x.e?`<p class="muted">${esc(x.e)}</p>`:''}</details>`;
  }).join('');
  const actions=(r.bad.length?btn('again:bad',icon('ListRestart')+'重刷本场错题','btn primary'):'')+(r.missed.length?btn('again:missed',icon('PencilLine')+'练未答题','btn'):'');
@@ -996,8 +1227,20 @@ function validateBackup(file){
  const s=file.state,validId=n=>Number.isInteger(n)&&n>=0&&n<bank.length;
  check(file.version==='island-1'&&(file.course??'web')===course&&Array.isArray(s.history));
  updateOsProgress(s);
- if(byType)check([1,2,3].includes(s.paper)&&['random','read','custom'].includes(s.mode));
+ if(byType)check(Number.isInteger(s.paper)&&s.paper>0&&s.paper<types.length&&['random','read','custom'].includes(s.mode));
  else check([0,1,2].includes(s.paper)&&Object.hasOwn(modes,s.mode));
+ if(chapters){
+  check(s.chapter===0||(Number.isInteger(s.chapter)&&Object.hasOwn(chapters,s.chapter)));
+  check(practiceIds(s.paper,s.chapter).length>0);
+  s.lab??={};
+  check(typeof s.lab==='object'&&Object.getPrototypeOf(s.lab)===Object.prototype);
+  for(const [i,work] of Object.entries(s.lab)){
+   check(Object.hasOwn(bank,i)&&bank[i].p===5&&typeof work.text==='string'&&work.text.length<=maxDraft);
+   check(work.step==null||Number.isInteger(work.step)&&work.step>=0);
+   check(work.guided==null||typeof work.guided==='boolean');
+   check(work.passed==null||typeof work.passed==='boolean');
+  }
+ }
  for(const k of ['dark','large','auto'])check(typeof s[k]==='boolean');
  function checkVariants(variants,ids){
   if(variants===undefined)return;
@@ -1010,7 +1253,7 @@ function validateBackup(file){
    check(String(+id)===id&&ids.includes(+id));
    const x=bank[id];
    if(flag){check(v===true);continue}
-   check(typeof v==='string'&&v.length<=150);
+   check(typeof v==='string'&&v.length<=(x.selfCheck?maxDraft:x.blanks?Math.max(150,x.blanks.length*46):150));
    if(variants?.[id]==null&&x.o.length){
     const valid=letters.slice(0,x.o.length);
     check(v.length>0&&(multiple(x)||v.length===1)&&[...valid].filter(l=>v.includes(l)).join('')===v);
@@ -1023,12 +1266,14 @@ function validateBackup(file){
  }
  checkMap(s.star,all,true);checkMap(s.wrong,all,true);
  checkVariants(s.wrongVariants,all);
- const sessionKey=byType?/^(custom|[123](random|read))$/:/^(custom|[012](seq|random|read|cloze))$/;
+ const sessionKey=byType?/^(custom|[1-9](random|read)(?:@[1-9]\d*)?)$/:/^(custom|[012](seq|random|read|cloze))$/;
  for(const [k,item] of Object.entries(s.sessions)){
   check(sessionKey.test(k)&&Array.isArray(item.ids)&&item.ids.every(validId)&&new Set(item.ids).size===item.ids.length);
   if(byType&&k!=='custom'){
-   const type=+k[0];
-   check(item.ids.length===paperIds(type).length&&item.ids.every(i=>bank[i].p===type));
+   const type=+k[0],chapter=Number(k.split('@')[1]||0);
+   check(type<types.length&&(!chapter||chapters&&Object.hasOwn(chapters,chapter)));
+   const valid=practiceIds(type,chapter);
+   check(item.ids.length===valid.length&&item.ids.every(i=>valid.includes(i)));
   }
   checkVariants(item.variants,item.ids);
   if(k.endsWith('cloze')){
@@ -1037,6 +1282,9 @@ function validateBackup(file){
   }else if(k!=='custom')check(!item.variants);
   check(!item.title||/^[\u4e00-\u9fff]{1,8}$/.test(item.title));check(item.record==null||Number.isSafeInteger(item.record));
   checkSession(item,item.ids,item.variants);checkMap(item.drafts,item.ids,false,item.variants);
+  if(chapters)for(const [i,v] of Object.entries(item.answers)){
+   if(bank[i].selfCheck)check(v==='已掌握'||v==='需复习');
+  }
  }
  check(s.mode!=='custom'||s.sessions.custom);
  function checkExam(r){
@@ -1097,6 +1345,8 @@ function action(cmd){
  case 'filterExam':reviewTab=v;resultPage();break;
  case 'again':practiceRecord(v);break;
  case 'practice':go(session.pos);break;
+ case 'code':openLab();break;
+ case 'lab':openLab(v);break;
  case 'stars':case 'bank':case 'errors':visit(a);break;
  case 'scope':filter.old=v==='old';collection();break;
  case 'start':case 'run':{
@@ -1120,8 +1370,21 @@ function action(cmd){
  case 'choose':choose(v);break;
  case 'submitMulti':submit(session.drafts[id]||'');break;
  case 'figure':showFigure(v);break;
+ case 'chapters':chapterMenu();break;
+ case 'chapter':
+  if(state.mode==='custom'){
+   state.mode='random';
+   state.paper=q.p;
+  }
+  state.chapter=+v;
+  if(!practiceIds(state.paper,state.chapter).length)state.paper=1;
+  activate();
+  break;
  case 'type':
-  if(state.mode==='custom')state.mode='random';
+  if(state.mode==='custom'){
+   state.mode='random';
+   if(chapters)state.chapter=0;
+  }
   state.paper=+v;
   activate();
   break;
@@ -1138,7 +1401,14 @@ function action(cmd){
   const n=session.ids.length;for(let k=1;k<=n;k++){let j=(session.pos+k)%n;if(!verdict(session.ids[j])){go(j);break}}break;
  }
  case 'reveal':revealed=true;draw();showFeedback();break;
- case 'retry':delete session.answers[id];delete session.drafts[id];go(session.pos);break;
+ case 'assess':
+  if(q.selfCheck)submit(v==='mastered'?'已掌握':'需复习');
+  break;
+ case 'retry':
+  delete session.answers[id];
+  if(!q.selfCheck)delete session.drafts[id];
+  go(session.pos);
+  break;
  case 'paper':paperMenu();break;
  case 'paperSet':state.paper=+v;if(state.mode==='custom')state.mode='seq';activate();break;
  case 'mode':modeMenu();break;
@@ -1170,6 +1440,16 @@ document.addEventListener('change',e=>{
 });
 app.addEventListener('submit',e=>{e.preventDefault();submit(blankValue())});
 app.addEventListener('input',e=>{
+ if(e.target.id==='written'){
+  if(q.p===5){
+   const work=state.lab[id]??={};
+   work.text=e.target.value;
+   work.passed=false;
+   syncEditor(e.target);
+  }else session.drafts[id]=e.target.value;
+  save();
+  return;
+ }
  if(page==='taking'&&e.target.classList.contains('blank'))return examAnswer(blankValue());
  if(e.target.id==='search'){filter.term=e.target.value;list()}
  if(e.target.classList.contains('blank')){session.drafts[id]=blankValue();save()}
@@ -1185,7 +1465,7 @@ document.addEventListener('keydown',e=>{
   else if(/^[abcde1-5]$/i.test(e.key)){const l=letters[+e.key-1]||e.key.toUpperCase();if(bank[examIds(exam)[exam.pos]].o[letters.indexOf(l)])examAnswer(l)}
   return;
  }
- if(sheet.open||page!=='practice'||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select')||e.repeat)return;
+ if(sheet.open||page!=='practice'||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea')||e.repeat)return;
  if(e.key==='ArrowRight')action('next');else if(e.key==='ArrowLeft')action('prev');
  else if(e.key==='Enter'&&!e.target.closest('button,a')&&multiple(q)&&session.drafts[id])action('submitMulti');
  else if(/^[abcde1-5]$/i.test(e.key)){let letter=letters[Number(e.key)-1]||e.key.toUpperCase();if(q.o[letters.indexOf(letter)])choose(letter)}
@@ -1196,9 +1476,11 @@ if(landing){
  showCourses();
 }else{
  const resume=state.resume;
+ const initialLab=chapters&&new URLSearchParams(location.search).get('lab');
  updateOsProgress(state);
  activate();
- if(resume==='exam')navigateExam('exam');
+ if(initialLab){state.resume=resume;openLab(initialLab)}
+ else if(resume==='exam')navigateExam('exam');
  else if(resume!=null&&state.exams[resume])take(resume);
  else if(resume!=null)detail(resume);
 }
@@ -1210,7 +1492,7 @@ function countAnswers(count){
  window.dispatchEvent(new Event('quiz-answered'));
 }
 window.islandCounts=pendingCounts;
-requestScript('./island-live.js?v=coast1').catch(()=>{
+requestScript('./island-live.js?v=java1').catch(()=>{
  if(landing){$('ashore').textContent='统计暂不可用';$('hourLabel').textContent='请稍后重试'}
 });
 startPresence();

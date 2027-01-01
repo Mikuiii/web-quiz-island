@@ -1,5 +1,5 @@
 const origin = 'https://mikuiii.github.io';
-const limits = {web:260, network:100, os:100, marx:100};
+const limits = {web:260, network:100, os:100, marx:100, java:100};
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const HOUR = 3600000;
 const hourOf = ms => Math.floor(ms / HOUR);

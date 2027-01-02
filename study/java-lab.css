@@ -48,13 +48,21 @@
   .labBody:has(.labTrace) {grid-template-columns:minmax(0,51%) minmax(0,1fr)}
 }
 .labSide {background:var(--bg);border:1px solid var(--rule);border-radius:18px;box-shadow:var(--surface-shadow);min-width:0;overflow:hidden}
+@container(min-width:841px) {
+  .labSide {position:sticky;top:12px}
+  .labPanel {max-height:calc(100dvh / var(--page-scale) - 82px)}
+}
 .labSide nav {padding:0 16px;justify-content:space-between;border-bottom:1px solid var(--rule)}
 .labSide nav button {min-height:51px;font-weight:550;color:var(--secondary);padding-inline:6px;position:relative}
 .labSide nav button[hidden] {display:none}
 .labSide nav button[aria-pressed=true] {color:var(--teal);font-weight:700}
 .labSide nav button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -1px;height:3px;background:var(--primary);border-radius:3px}
-.labPanel {padding:20px;overflow:auto;max-height:max(570px,calc(100dvh - 224px));overflow-wrap:anywhere;scrollbar-width:thin}
-.labPanel:has(.labTrace) {padding:14px}
+.labPanel {padding:20px;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
+.labPanel:has(.labTrace) {padding:14px;max-height:none}
+.labTrace.idle {text-align:center;padding:35px 6px;font-size:15px;color:var(--secondary)}
+.labIssue {color:var(--ink);padding:6px}
+.labIssue strong {color:var(--bad)}
+.labShell {scroll-margin-top:12px}
 .labPanel p {margin:10px 0 14px;font-size:16px;line-height:1.75;white-space:pre-wrap}
 .labPanel .questionChapter {font-size:14px;color:var(--teal);font-weight:600;margin:0 0 12px}
 .labPanel .javaCode {font-size:13px;--java-gutter:2.9em;line-height:1.65}
@@ -64,11 +72,12 @@
   border-radius:16px;
   background:#2b2b2b;
   color:#c4cfde;
-  overflow:hidden;
+  overflow:clip;
   box-shadow:0 12px 24px -16px #14283270;
   --code-size:calc(var(--size) - 2px);
   color-scheme:dark;
 }
+.labDock {position:sticky;top:0;z-index:5}
 .consoleTools {height:52px;background:#3c3f41;gap:6px;padding-right:12px}
 .labFile {background:#45494b;color:#e4e7ee;gap:6px;padding:0 16px 0 12px;margin-right:auto;align-self:stretch;border-bottom:3px solid #4a91e0;font-size:15px}
 .labFile {min-width:0}
@@ -77,13 +86,23 @@
 .labIDE .tinyTool {height:32px;width:32px;color:#bcc2ca;border-radius:7px}
 .labIDE .tinyTool svg {width:17px}
 .labIDE .redo svg {transform:scaleX(-1)}
+.labIDE button[hidden] {display:none}
+.labResult,.recoverDraft {color:#a6d6ff;font-size:13px;gap:3px;min-height:30px;flex:none}
+.labResult svg,.recoverDraft svg {width:15px}
+.labResult[data-result=success] {color:#89d69e}
+.labResult[data-result=error] {color:#ffac9f}
+.recoverDraft:not([hidden])+.shortcuts {display:none}
+.labRestart {color:#dee4ec;gap:5px;font-size:14px;flex:none;min-height:34px;padding:0 8px;border-radius:7px}
+.labRestart svg {width:15px}
+.labRestart:disabled {color:#969ea6;cursor:default}
+.labRestart:not(:disabled):hover {background:#ffffff15}
 .labRun {border-radius:8px;background:#54b76b;color:#122b20;gap:6px;font-size:14px;min-height:34px;padding:0 14px;font-weight:700;margin-left:4px}
 .labRun svg {width:15px;fill:currentColor}
 .labRun.stopping {color:#3c161b;background:#f39289}
-.labEdit {height:clamp(330px,calc(100dvh - 425px),750px);min-width:0;position:relative}
-.labIDE:has(.coachLine:not([hidden])) .labEdit {height:clamp(310px,calc(100dvh - 512px),690px)}
+.labEdit {min-width:0;position:relative}
 .coachLine {background:#30383a;padding:10px 16px 12px;color:#ceddda;line-height:1.55;border-bottom:1px solid #424c4c;font-size:14px}
 .coachTop {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.coachLine:has(.coachTask[hidden]) .coachTop {margin-bottom:0}
 .coachTop strong {margin-right:auto;color:#8ae2c8}
 .coachTop button {color:#bbe4f6;gap:4px;font-size:13px;min-height:27px;padding:0 5px;border-radius:5px}
 .coachTop button:hover {background:#ffffff15}
@@ -97,9 +116,14 @@
 .coachNextLine {padding-left:8px}
 .coachCorrection {margin-left:1.5em;color:#ffac94;font-size:13px}
 .labEdit .cm-placeholder {display:none}
-.labIDE .cm-editor {overflow:hidden}
-.labIDE .cm-scroller {scrollbar-color:#585b5d #2b2b2b;scrollbar-width:thin}
+.labIDE .cm-editor {overflow:clip}
+.labIDE .cm-scroller {min-height:clamp(10lh,36dvh,16lh)}
+.labIDE .cm-content {min-width:0}
 .labIDE .cm-editor .cm-content {font-family:inherit}
+.labIDE .cm-javaIndent {
+  background:repeating-linear-gradient(90deg,#8994a044 0 1px,transparent 1px 4ch);
+  white-space:pre;
+}
 .labIDE .cm-editor .cm-line.cm-executing {
   box-shadow:inset 3px 0 0 #f5c368;
   background:linear-gradient(90deg,#68512d99,#544b323d);
@@ -110,7 +134,7 @@
 .labIDE .cm-lineWrapping .cm-placeholder {text-indent:0}
 .labIDE .cm-tooltip {text-align:left}
 .labIDE .cm-panel button {display:inline-block;color:inherit}
-.editorFooter {background:#353739;border-top:1px solid #424446;font:12px/1.7 "Segoe UI","Microsoft YaHei",sans-serif;padding:4px 16px;color:#aab4bf;font-variant-numeric:tabular-nums}
+.editorFooter {flex-wrap:wrap;gap:3px;background:#353739;border-top:1px solid #424446;font:12px/1.7 "Segoe UI","Microsoft YaHei",sans-serif;padding:4px 16px;color:#aab4bf;font-variant-numeric:tabular-nums}
 @container(max-width:965px){
   .editorFooter .shortcuts {display:none}
 }
@@ -147,18 +171,16 @@
   .labBody {display:flex;flex-direction:column;gap:12px}
   .labSide,.labIDE {width:100%}
   .labPanel {padding:15px;max-height:44dvh;min-height:80px}
-  .labPanel:has(.labTrace) {max-height:none}
   .labSide nav {justify-content:space-around}
   .labSide nav button {min-height:42px}
   .labPanel p {font-size:15px;line-height:1.55;margin:6px 0 10px}
-  .labEdit {height:clamp(270px,42dvh,520px)}
+  .labIDE .cm-scroller {min-height:clamp(8lh,31dvh,12lh)}
 }
 @container(max-width:710px){
   .coachLine {padding:8px 11px 10px;font-size:13px}
   .coachTop {gap:4px}
   .coachTop strong {font-size:13px}
   .coachTop .coachAccept kbd {display:none}
-  .labIDE:has(.coachLine:not([hidden])) .labEdit {height:clamp(230px,36dvh,440px)}
   .chapterCourse .tabs button {padding-inline:6px}
   .chapterCourse .tabs .labLong {display:none}
   .chapterCourse .tabs {gap:0}
@@ -178,8 +200,11 @@
   .labModes button {padding:6px 9px;font-size:13px}
   .backToList {font-size:13px;gap:1px;padding:7px 6px}
   .labIDE {--code-size:14px;border-radius:14px}
+  .labIDE .cm-javaIndent {font-size:.66em}
   .labFile {font-size:13px;gap:2px;padding-inline:7px}
   .labRun {padding:0 9px;min-height:33px}
+  .labRestart {padding:0 5px;font-size:13px}
+  .labRestart svg {display:none}
   .consoleTools {gap:3px;height:46px;padding-right:8px}
   .consoleTop {gap:9px;padding-inline:12px}
   .cupMini {width:23px}
@@ -194,6 +219,8 @@
 @container(max-width:365px){
   .chapterCourse .tabs button {font-size:13px;padding-inline:3px}
   .labIDE .tinyTool.redo {display:none}
+  .labResult svg {display:none}
+  .labIDE:has(.labResult:not([hidden])) .cupMini {display:none}
   .labFile {font-size:12px}
   .labChoice .cupIcon {display:none}
   .labPanel {padding:10px}
@@ -204,8 +231,18 @@
   .chapterCourse .tabs button {font-size:12px;padding-inline:1px}
   .chapterCourse .top .logo img {width:20px}
   .chapterCourse .tools .icon {width:23px}
-  .labIDE .tinyTool,.labFile .cupMini {display:none}
+  .labFile .cupMini {display:none}
   .labRun {padding-inline:6px}
   .labTitle>span {display:none}
   .consoleTop {flex-wrap:wrap}
+}
+@media(max-height:490px){
+  .labDock {position:static}
+}
+@media(pointer:coarse) {
+  .labIDE .coachTop button {min-height:40px}
+  .labIDE .coachAccept {padding-inline:10px;background:#435455}
+  .labIDE .tinyTool,.labRestart,.labRun,.labResult,.recoverDraft {min-height:40px}
+  .labIDE .labRun {padding-inline:12px}
+  .labSide nav button {min-height:46px}
 }

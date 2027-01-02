@@ -22,10 +22,69 @@
     }
   }
 
+  // Pair positions in the example distinguish the outer ')' in print(f(x))
+  // from the one belonging to f. A negative start means a previous line.
+  function example(text,index,blocks){
+    const body=text.trimStart(),stack=[],pairs=[];
+    for(const token of body.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[()[\]{}]/g)){
+      const at=token.index;
+      if(token[0].length>1)pairs.push({start:at,end:at+token[0].length-1,quoted:true});
+      else if('([{'.includes(token[0]))stack.push(at);
+      else pairs.push({start:stack.pop()??-1,end:at});
+    }
+    const indent=text.slice(0,text.length-body.length);
+    const row={text,index,body,indent,match:key(text),pairs,open:stack};
+    // Multi-line declarations can put the opening brace on a continuation line.
+    if(body.startsWith('}')&&blocks.length)blocks.pop().closing=indent+'}';
+    if(body.endsWith('{'))blocks.push(row);
+    return row;
+  }
+
+  function completeLine(row,typed){
+    const {body,pairs}=row;
+    const parts=[];
+    let pos=0,offset=0;
+    while(pos<typed.length){
+      const char=typed[pos];
+      if(char===body[offset]){
+        pos++;
+        offset++;
+        continue;
+      }
+      const inside=pairs.filter(pair=>pair.start<offset&&offset<=pair.end);
+      if(!inside.some(pair=>pair.quoted)){
+        if(/\s/.test(char)){pos++;continue}
+        if(body[offset]===' '&&body[offset+1]===char&&!/\w \w/.test(body.slice(offset-1,offset+2))){
+          offset++;
+          continue;
+        }
+      }
+      // A paired closer can be on either side of the caret. Fill the gap
+      // before it, then keep matching the rest of the handwritten line.
+      const pair=inside.find(pair=>body[pair.end]===char);
+      if(!pair)break;
+      parts.push({pos,preview:body.slice(offset,pair.end)});
+      offset=pair.end;
+    }
+    // Move a closing token to the next line only if its opening token is
+    // already present and the example continues the pair on a later line.
+    const pending=typed.slice(pos).trim();
+    const opening=pending==='}'?'{':pending===')'?'(':'';
+    if(pending&&!row.open.some(i=>i<offset&&body[i]===opening))return;
+    if(offset<body.length)parts.push({pos,preview:body.slice(offset)});
+    let filled=typed.slice(0,pos);
+    for(let i=parts.length-1;i>=0;i--){
+      const part=parts[i];
+      filled=filled.slice(0,part.pos)+part.preview+filled.slice(part.pos);
+    }
+    return {parts,filled,pending};
+  }
+
   function build(steps,initial){
     // Comments describe the solution. Only executable lines are typing targets.
+    const blocks=[];
     const model=steps.flatMap((step,index)=>step.snippet.split('\n').map(code)
-      .filter(line=>line.trim()).map(text=>({text,index,match:key(text)})));
+      .filter(line=>line.trim()).map(text=>example(text,index,blocks)));
     function matchDocument(doc){
       let index=0;
       let diverged=false;
@@ -34,7 +93,7 @@
         const typed=key(code(line.text));
         if(!typed)continue;
         if(typed!==model[index]?.match){
-          diverged=typed!=='}'&&!model[index]?.match.startsWith(typed);
+          diverged=typed!=='}'&&(!model[index]||!completeLine(model[index],line.text.trimStart()));
           break;
         }
         // An outer closing brace supplied by the editor can be several
@@ -59,76 +118,100 @@
       if(!progress.expected||progress.done)return;
       const cursor=state.selection.main;
       if(!cursor.empty)return;
-      const doc=state.doc, line=doc.lineAt(cursor.head);
+      const doc=state.doc;
+      let line=doc.lineAt(cursor.head);
       const prefix=doc.sliceString(line.from,cursor.head);
       const suffix=doc.sliceString(cursor.head,line.to);
-      const target=progress.expected.text, body=target.trimStart();
-      const typed=prefix.trimStart();
-      const lineKey=key(code(line.text));
-      const completed=typed&&model.some(row=>row.match===lineKey);
+      const {text:target,body}=progress.expected;
       const before=doc.sliceString(0,line.from);
-      const count=before.split('\n').filter(s=>code(s).trim()).length;
+      let count=before.split('\n').filter(s=>code(s).trim()).length;
       const expectedAt=model.indexOf(progress.expected);
       // Only propose an edit where the caret is. Never replace handwritten logic.
-      if(count!==expectedAt&&!(completed&&count+1===expectedAt&&cursor.head===line.to))return;
-      let insert,preview,from=cursor.head,to=line.to,below=false;
-      if(completed&&count+1===expectedAt&&!suffix){
-        if(line.number<doc.lines&&doc.line(line.number+1).text.trim())return;
-        below=true;
-        insert='\n'+target;
-        preview=target;
-      }else if(body.startsWith(typed)&&/^[\s'"\])}]*$/.test(suffix)){
-        const rest=body.slice(typed.length);
-        if(suffix.trim()&&!rest.endsWith(suffix.trim())&&suffix.trim()!=='}')return;
-        if(!typed){
-          from=line.from;
-          insert=target;
-          preview=target.slice(Math.min(prefix.length,target.length-body.length));
-        }else{
-          insert=rest;
-          preview=suffix.trim()&&rest.endsWith(suffix.trim())?rest.slice(0,-suffix.trim().length):rest;
+      if(count>expectedAt||!/^[\s'"\]){};,]*$/.test(suffix))return;
+      let completed=count<expectedAt;
+      if(completed){
+        // Finishing a line by hand can also finish several paired blocks.
+        // Put the next hint after their closing braces, as Tab would do.
+        if(code(line.text).trim())count++;
+        while(count<expectedAt){
+          if(line.number>=doc.lines||model[count].match!=='}')return;
+          line=doc.line(line.number+1);
+          if(line.text.trim()!=='}')return;
+          count++;
         }
-        if(suffix.trim()==='}'&&!rest.endsWith('}')){
-          insert+='\n'+prefix.match(/^\s*/)[0]+'}';
-        }
-      }else{
+      }
+      if((completed||!line.text.trim())&&body.startsWith('}')&&line.number<doc.lines&&
+         doc.line(line.number+1).text===progress.expected.indent+'}'){
+        line=doc.line(line.number+1);
+        completed=false;
+      }
+      const input=line.text.trimStart();
+      const draft=!completed&&completeLine(progress.expected,input);
+      if(!completed&&!draft){
         const word=body.match(/^[a-z]+\b/)?.[0];
-        const attempt=typed.match(/^[A-Za-z]+$/)?.[0];
+        const attempt=prefix.trimStart().match(/^[A-Za-z]+$/)?.[0];
         if(word&&attempt&&word.length>=3&&attempt.length>=3&&
            (word.toLowerCase()===attempt.toLowerCase()||
             word.length===attempt.length&&[...word].filter((c,i)=>attempt[i]!==c).length===1)){
-          return {error:true,preview:'检查拼写：'+word,at:cursor.head};
+          return {error:true,parts:[{preview:'检查拼写：'+word,at:cursor.head}]};
         }
         return;
       }
-      if(!preview)return;
-      let nextIndex=expectedAt+1, after=line.number;
+      let from=line.to,to=line.to,insert='',pending='',nextIndex=expectedAt;
+      const parts=[];
+      if(draft){
+        from=line.to-input.length;
+        insert=draft.filled;
+        pending=draft.pending;
+        nextIndex++;
+        if(!input){
+          from=line.from;
+          insert=target;
+          parts.push({at:cursor.head,preview:target.slice(Math.min(prefix.length,progress.expected.indent.length))});
+        }else{
+          for(const part of draft.parts)parts.push({at:from+part.pos,preview:part.preview});
+        }
+      }
+      if(!parts.length){
+        const next=model[nextIndex++];
+        if(!next||line.number<doc.lines&&!/^\s*}?\s*$/.test(doc.line(line.number+1).text))return;
+        parts.push({at:line.to,preview:next.text,below:true});
+        insert+='\n'+next.text;
+        if(pending===')')pending='';
+      }
+      let after=line.number;
+      let closing=pending==='}'?(progress.expected.closing??progress.expected.indent+'}'):'';
       // Step over matching auto-paired braces. A brace at a shallower
       // indentation belongs to the enclosing block and stays in place.
-      while(after<doc.lines&&model[nextIndex]?.match==='}'&&
-            doc.line(after+1).text===model[nextIndex].text){
-        const end=doc.line(++after).to;
-        insert+=doc.sliceString(to,end);
-        to=end;
+      while(model[nextIndex]){
+        const next=model[nextIndex];
+        const following=closing||(after<doc.lines?doc.line(after+1).text:null);
+        if(following?.trim()!=='}'||!next.text.startsWith(following)){
+          if(following===null||following.trim()==='}'||pending===')')insert+='\n'+next.indent;
+          break;
+        }
+        insert+='\n'+following;
+        if(closing)closing='';
+        else to=doc.line(++after).to;
+        if(next.match!=='}')break; // e.g. the rest of "} while (...);"
         nextIndex++;
       }
-      const next=model[nextIndex]?.text;
-      const following=after<doc.lines?doc.line(after+1).text:null;
-      if(next&&(!suffix.trim()||after>line.number)&&(following===null||following.trim()==='}')){
-        insert+='\n'+next.match(/^\s*/)[0];
-      }
       const anchor=from+insert.length;
-      return {at:cursor.head,from,to,insert,anchor,preview,below};
+      if(closing)insert+='\n'+closing;
+      if(pending===')')insert+=')';
+      return {parts,from,to,insert,anchor};
     }
     function layer(state,enabled,progress){
       if(!enabled)return {enabled:false,decorations:cm.Decoration.none};
       const prompt=suggestion(state,progress);
       const ranges=[];
       if(prompt){
-        ranges.push(cm.Decoration.widget({
-          widget:new Ghost(prompt.preview,prompt.below,prompt.error),
-          side:1,block:!!prompt.below
-        }).range(prompt.at));
+        for(const part of prompt.parts){
+          ranges.push(cm.Decoration.widget({
+            widget:new Ghost(part.preview,part.below,prompt.error),
+            side:1,block:!!part.below
+          }).range(part.at));
+        }
       }
       return {enabled,progress,prompt,decorations:cm.Decoration.set(ranges)};
     }
@@ -150,7 +233,6 @@
       const {from,to,insert,anchor}=prompt;
       cm.closeCompletion(view);
       view.dispatch({changes:{from,to,insert},selection:{anchor},scrollIntoView:true,userEvent:'input.complete'});
-      view.focus();
       return true;
     }
     return {field,accept,get,enable:(view,value)=>view.dispatch({effects:toggle.of(value)})};

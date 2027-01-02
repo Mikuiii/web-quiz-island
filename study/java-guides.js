@@ -48,9 +48,12 @@
         const code = normalize(source);
         const result = evaluate(output, code, codeOf(source, true));
         if (result.ok !== true) return result;
-        // 运行结果吻合但写法无法确认时，给出具体的自查项，允许独立解法。
-        const missing = plan.find(item => !item.test(code));
-        if (missing) return review('请自查「' + missing.title + '」这一步。' + missing.hint);
+        // 跟写步骤只描述示例。另有明确实现要求的题目再检查相应条件。
+        if (id === '2-3' && loopCount(code) < 2) return review('输出正确。题目还要求使用嵌套循环。');
+        if (['3-1','4-1','7-1','7-2','10-1'].includes(id)) {
+          const missing = plan.find(item => !item.test(code));
+          if (missing) return review('运行结果符合示例。请自行核对「' + missing.title + '」。' + missing.hint);
+        }
         return result;
       }
     };
@@ -91,7 +94,7 @@
     if (total === 2401) return retry('还差最后的 99。请把循环条件改为 <= 99 或 < 100。');
     if (total === 99) return retry('只留下了最后一个奇数。检查是否在循环内清零，或者把 += 写成了 =。');
     if (total !== 2500) return retry('应得到 2500。检查初值是否为 0，再确认从 1 到 99 的 50 个奇数各加了一次。');
-    if (!loop(code) || !/(?:\bif\(|\?)/.test(code)) return retry('结果正确。题目还要求用循环遍历每个数，并在循环中判断奇偶。');
+    if (!loop(code) || !/(?:\bif\(|\?|\bswitch\()/.test(code)) return review('输出正确。题目还要求用循环遍历每个数，并在循环中判断奇偶。');
     if (numbers.length > 1) return review('末尾结果是 2500。检查是否输出了每轮的中间值，最后打印一次总和即可。');
     return pass('总和正确。把第一个和最后一个奇数配对，共 25 对，每对的和都是 100。');
   });
@@ -113,7 +116,7 @@
     if (product === 0) return retry('乘积中出现了 0。检查初值是否为 1，以及循环是否多乘了一次 0。');
     if (product === 24) return retry('24 是 4 的阶乘。检查是否先递减再相乘，跳过了因子 5。');
     if (product !== 120) return retry('应得到 120。按顺序核对 5 × 4 × 3 × 2 × 1，每轮只改变一次因子。');
-    if (!/\bdo\b/.test(code) || !/\bwhile\(/.test(code)) return retry('乘积正确。请按题意改用先执行一次、再检查条件的 do…while 循环。');
+    if (!/\bdo\b/.test(code) || !/\bwhile\(/.test(code)) return review('输出正确，5 的阶乘是 120。题目还要求使用 do…while 循环。');
     return pass('5 的阶乘为 120，循环已得到正确的乘积。');
   });
 
@@ -171,7 +174,7 @@
   ], (output, code) => {
     const values = integers(output);
     const expected = [153, 370, 371, 407];
-    if (code.includes('^')) return retry('Java 中 ^ 表示按位异或。请用 a * a * a 计算一位数字的立方。');
+    if (code.includes('^') && values.join(',') !== expected.join(',')) return retry('Java 中 ^ 表示按位异或。请用 a * a * a 计算一位数字的立方。');
     const extra = values.find(n => !expected.includes(n));
     if (extra !== undefined) {
       if (extra < 100 || extra > 999) return retry(extra + ' 超出了三位数的范围。请从 100 开始，到 999 结束。');
@@ -194,7 +197,7 @@
   }
 
   const declaresArray = code => /\b(?:int|long)(?:\[\]| [^;=]+\[\])/.test(code);
-  const librarySort = code => /\.(?:sort|parallelSort)\(/.test(code);
+  const librarySort = code => /\b(?:Arrays|Collections)\.(?:sort|parallelSort)\(/.test(code);
 
   guide('2-5', '冒泡排序', [
     step(5, '准备待排序数组', '写好类和 main，把 5、1、4、2、8 依次放入一个 int 数组。',
@@ -211,7 +214,6 @@
     step(20, '查看完整结果', '循环结束后输出整个数组。可以调用 Arrays.toString，也可以逐个打印。',
       '直接 println 一个 int 数组通常会看到 [I@ 开头的标识。用 Arrays.toString 将内容转成可读文字。', prints)
   ], (output, code) => {
-    if (librarySort(code)) return retry('请按题意手写冒泡排序。用两层循环比较相邻元素，左边较大时交换。');
     if (/\[I@/i.test(output)) return retry('打印出的是数组标识。请改用 Arrays.toString(数组名)，或者逐个打印元素。');
     const input = arrayValues(code);
     if (!input) return review('请核对输出是否从小到大，并检查每轮是否只交换相邻元素。');
@@ -222,6 +224,9 @@
     const wrong = values.findIndex((n, i) => n !== expected[i]);
     if (wrong !== -1) return retry('第 ' + (wrong + 1) + ' 项应为 ' + expected[wrong] + '。升序时左值大于右值才交换，并检查内层循环有没有提前结束。');
     if (input.join(',') !== '5,1,4,2,8') return review('自选数组的升序结果正确。请用题目给定的 {5, 1, 4, 2, 8} 再运行一次。');
+    if (librarySort(code) || !/\[[^\]]*(?:\+1|-1)\]/.test(code) || !/\]=(?!=)/.test(code)) {
+      return review('输出正确。请核对是否按题意比较并交换了相邻元素。');
+    }
     return pass('排序结果为 [1, 2, 4, 5, 8]，所有元素都保留了。');
   });
 
@@ -243,7 +248,6 @@
     step(19, '分别输出两个结果', '循环结束后打印最大值和最小值，给两个数字加上对应的标签。',
       '把两次输出放在循环外。对照标签检查变量，避免两行都打印同一个值。', prints)
   ], (output, code) => {
-    if (librarySort(code) || loopCount(code) > 1) return review('题目要求只遍历一次。请确认在同一个循环里更新最大值和最小值。');
     const input = arrayValues(code);
     if (!input) return review('请检查两个结果是否都取自数组，并确认一次遍历就更新了两个值。');
     const values = integers(output);
@@ -255,6 +259,7 @@
     if (!values.includes(max) || (printedMax && Number(printedMax[1]) !== max)) return retry('最大值应为 ' + max + '。将它初始化为首元素，遇到更大的数才更新，最后核对输出标签。');
     if (!values.includes(min) || (printedMin && Number(printedMin[1]) !== min)) return retry('最小值应为 ' + min + '。遇到更小的数才更新最小值，并检查是否漏掉负号。');
     if (input.join(',') !== '12,-3,27,0,8,19') return review('自选数组的两个最值正确。请用题目给定的 {12, -3, 27, 0, 8, 19} 再运行一次。');
+    if (librarySort(code) || loopCount(code) !== 1) return review('输出正确。请确认只遍历一次数组，同时更新最大值和最小值。');
     return pass('最大值是 27，最小值是 -3。两个结果都来自同一次遍历。');
   });
 
@@ -376,7 +381,8 @@
     const outside = values.find(value => Number(value) < 0 || Number(value) >= 100);
     if (outside) return retry(outside + ' 超出范围。应包含 0、排除 100，请检查随机数的上下界。');
     if (values.length !== 10) return retry('本次输出了 ' + values.length + ' 个整数，需要 10 个。检查循环的初值、结束条件和打印位置。');
-    if (/nextInt\(99\)|nextInt\(1,100\)|nextInt\(100\)\+1\b/.test(code)) return retry('本次数值在范围内，但抽取范围有偏差。nextInt(100) 才能覆盖 0 到 99。');
+    if (/nextInt\(99\)|nextInt\(1,100\)|nextInt\(100\)\+1\b/.test(code)) return review('本次数值在范围内。请核对随机数的边界，nextInt(100) 能覆盖 0 到 99。');
+    if (!/\b(?:Random|ThreadLocalRandom|SplittableRandom|SecureRandom|random|nextInt|ints)\b/.test(code)) return review('本次数值在范围内。请确认每次都随机生成这 10 个数。');
     return pass('本次共输出 10 个整数，全部在 0 到 99 之间。重复值也符合题意。');
   });
 

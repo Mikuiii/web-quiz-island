@@ -3,6 +3,21 @@
   'use strict';
   const cm = window.JavaCM;
   const setExecution = cm.StateEffect.define();
+  const indentMark = cm.Decoration.mark({class:'cm-javaIndent'});
+  function indents(doc) {
+    const marks=[];
+    for (let n=1;n<=doc.lines;n++) {
+      const line=doc.line(n);
+      const width=line.text.length-line.text.trimStart().length;
+      if(width)marks.push(indentMark.range(line.from,line.from+Math.min(32,width)));
+    }
+    return cm.Decoration.set(marks);
+  }
+  const indentGuides=cm.StateField.define({
+    create:state=>indents(state.doc),
+    update:(value,tr)=>tr.docChanged?indents(tr.newDoc):value,
+    provide:field=>cm.EditorView.decorations.from(field)
+  });
   const executionLine = cm.StateField.define({
     create: () => cm.Decoration.none,
     update(value, transaction) {
@@ -74,10 +89,10 @@
     return {from:prefix.from+path.length, options:choices, validFor:/^[\w$]*$/};
   }
   const theme = cm.EditorView.theme({
-    '&': {height:'100%',color:'#bac7d5',backgroundColor:'#2b2b2b',fontSize:'var(--code-size,15px)'},
+    '&': {color:'#bac7d5',backgroundColor:'#2b2b2b',fontSize:'var(--code-size,15px)'},
     '&.cm-focused': {outline:'none'},
-    '.cm-scroller': {fontFamily:'"JetBrains Mono", Consolas, "Cascadia Mono", "Microsoft YaHei", monospace',lineHeight:'1.62',overflow:'auto',fontVariantLigatures:'none'},
-    '.cm-content': {padding:'12px 0 32px',caretColor:'#fff'},
+    '.cm-scroller': {fontFamily:'"JetBrains Mono", Consolas, "Cascadia Mono", "Microsoft YaHei", monospace',lineHeight:'1.62',overflow:'visible',fontVariantLigatures:'none'},
+    '.cm-content': {padding:'12px 0 5lh',caretColor:'#fff'},
     '.cm-line': {padding:'0 14px 0 8px'},
     '.cm-gutters': {backgroundColor:'#303030',color:'#90969d',borderRight:'1px solid #414141'},
     '.cm-lineNumbers .cm-gutterElement': {minWidth:'2.35em',paddingRight:'6px'},
@@ -96,13 +111,16 @@
     '.cm-completionMatchedText': {color:'#ffcb75',textDecoration:'none'},
     '.cm-foldPlaceholder': {background:'#494d50',color:'#bdc8d3',border:'none'}
   }, {dark:true});
-  function mount(parent, {source, change, position, run, maxLength, overLimit,steps,guided,onGuide}) {
+  function mount(parent, {source, change, position, run, maxLength, overLimit,steps,guided,onGuide,dock}) {
     const coach=window.javaCoach.build(steps,guided);
     let hasError=false;
     const view=new cm.EditorView({
-      parent, doc:source,
+      parent, doc:source, selection:{anchor:source.length},
       extensions:[
-        grammar, cm.syntaxHighlighting(palette), theme, cm.lineNumbers(),cm.EditorView.lineWrapping,executionLine,coach.field,
+        grammar, cm.syntaxHighlighting(palette), theme, cm.lineNumbers(),cm.EditorView.lineWrapping,indentGuides,executionLine,coach.field,
+        cm.EditorView.scrollMargins.of(view=>({
+          top:dock.getBoundingClientRect().height+8, bottom:view.defaultLineHeight*2
+        })),
         cm.history(), cm.indentOnInput(), cm.bracketMatching(), cm.closeBrackets(),
         cm.indentUnit.of('    '), cm.EditorState.tabSize.of(4), cm.foldGutter(),
         cm.highlightActiveLine(), cm.highlightActiveLineGutter(), cm.highlightSelectionMatches(),
@@ -126,7 +144,7 @@
             onGuide(update.state.field(coach.field));
           }
           if(update.docChanged){
-            change(update.state.doc.toString());
+            change(update.state.doc.toString(),update.transactions.some(tr=>tr.isUserEvent('undo')));
             if(hasError){
               hasError=false;
               queueMicrotask(()=>{if(view.dom.isConnected)view.dispatch(cm.setDiagnostics(view.state,[]))});
@@ -141,28 +159,16 @@
       ]
     });
     onGuide(coach.get(view));
+    const lastLine=view.state.doc.lineAt(view.state.selection.main.head);
+    position(lastLine.number,lastLine.length+1);
     function follow(number){
       if(!view.dom.isConnected)return;
       const line=number>0&&number<=view.state.doc.lines?number:0;
       view.dispatch({effects:setExecution.of(line)});
-      if(!line)return;
-      // Scroll inside the editor without moving the page, selection or caret.
-      view.requestMeasure({
-        key:executionLine,
-        read(v){
-          if(line>v.state.doc.lines)return null;
-          const block=v.lineBlockAt(v.state.doc.line(line).from);
-          const top=v.scrollDOM.scrollTop, height=v.scrollDOM.clientHeight;
-          if(block.top>=top+3&&block.bottom<=top+height-22)return null;
-          return Math.max(0,block.top-height*.36);
-        },
-        write(top,v){if(top!=null)v.scrollDOM.scrollTop=top}
-      });
     }
     function jump(number){
       const line=view.state.doc.line(Math.max(1,Math.min(number,view.state.doc.lines)));
-      view.dispatch({selection:{anchor:line.from,head:line.to},scrollIntoView:true});
-      view.focus();
+      view.dispatch({selection:{anchor:line.from,head:line.to},effects:cm.EditorView.scrollIntoView(line.from,{y:'center'})});
     }
     function diagnostic(number,message){
       hasError=!!number;
@@ -173,13 +179,16 @@
       }
       view.dispatch(cm.setDiagnostics(view.state,diagnostics));
     }
-    function replace(from,to,insert){
-      view.dispatch({changes:{from,to,insert},selection:{anchor:from+insert.length},scrollIntoView:true,userEvent:'input'});
-      view.focus();
+    function replace(insert){
+      cm.closeCompletion(view);
+      view.dispatch({
+        changes:{from:0,to:view.state.doc.length,insert},
+        selection:{anchor:insert.length},userEvent:'input.replace'
+      });
     }
     return {
       get:()=>view.state.doc.toString(),
-      set:text=>replace(0,view.state.doc.length,text),
+      set:replace,
       guide:enabled=>coach.enable(view,enabled),
       accept:()=>coach.accept(view),
       undo:()=>cm.undo(view),redo:()=>cm.redo(view),

@@ -12,7 +12,7 @@
 
   // The worker always calls javac with Main.java. Mask only the top-level
   // public modifier in the compilation copy, preserving diagnostic positions.
-  function prepareSource(source, checkFiles) {
+  function prepareSource(source, seedFile, checkFiles) {
     const masked = source.replace(
       /\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'/g,
       literal => ' '.repeat(literal.length)
@@ -42,8 +42,8 @@
     }
     const entry = declared?.hasMain ? declared : types.find(type => type.hasMain) || declared || types[0];
     let mainClass = entry?.name || 'Main';
-    if (checkFiles && entry?.hasMain) {
-      source += copyTest(mainClass);
+    if (seedFile && entry?.hasMain) {
+      source += copyTest(mainClass, checkFiles);
       mainClass = '__QuizIslandCopyTest';
     }
     if (packageName) mainClass = packageName + '.' + mainClass;
@@ -52,7 +52,11 @@
 
   // Seed a multi-block UTF-8 file in the disposable Java filesystem. Check
   // the actual output bytes, including the final partial block, after main.
-  function copyTest(mainClass) {
+  function copyTest(mainClass, checkFiles) {
+    const report = checkFiles ? `
+        System.err.println("\\n__QuizIslandCopyResult:"
+                + (matches("bytes.txt", original) ? "1" : "0")
+                + (matches("chars.txt", original) ? "1" : "0"));` : '';
     return `
 class __QuizIslandCopyTest {
     static boolean matches(String path, byte[] original) {
@@ -68,10 +72,7 @@ class __QuizIslandCopyTest {
         try (java.io.FileOutputStream out = new java.io.FileOutputStream("source.txt")) {
             out.write(original);
         }
-        ${mainClass}.main(args);
-        System.err.println("\\n__QuizIslandCopyResult:"
-                + (matches("bytes.txt", original) ? "1" : "0")
-                + (matches("chars.txt", original) ? "1" : "0"));
+        ${mainClass}.main(args);${report}
     }
 }
 `;
@@ -183,7 +184,8 @@ class __QuizIslandCopyTest {
 
   function run(source, question, onProgress, input = '', options = {}) {
     stop();
-    const checkFiles = Number(question?.chapter) === 10;
+    const seedFile = Number(question?.chapter) === 10;
+    const checkFiles = seedFile && !options.independent;
     return new Promise(resolve => {
       let compiler;
       let timer;
@@ -200,7 +202,7 @@ class __QuizIslandCopyTest {
 
       async function execute(trace) {
         try {
-          const program = prepareSource(trace ? options.instrumented : source, checkFiles);
+          const program = prepareSource(trace ? options.instrumented : source, seedFile, checkFiles);
           compiler = warm || createCompiler();
           warm = null;
           const { worker, ready } = compiler;

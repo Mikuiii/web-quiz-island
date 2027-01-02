@@ -288,7 +288,7 @@
       label(resultName, name);
       label(operation, sign);
       label(particle, value);
-      if(applied)label(formula,`${before} ${sign} ${value} = ${total}`);
+      label(formula, applied ? `${before} ${sign} ${value} = ${total}` : '');
       line.classList.toggle('jsc-feeding', applied);
       if (!animate) return;
       if (value !== old[operand]) pulse(input);

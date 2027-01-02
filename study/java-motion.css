@@ -7,8 +7,9 @@
 .jm-stage {
   display:grid;
   grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"picture" "controls" "code";
   align-items:center;
-  gap:16px;
+  gap:10px;
   background:var(--bg);
   color:var(--ink);
   border-radius:16px;
@@ -17,22 +18,104 @@
   font-variant-numeric:tabular-nums;
 }
 .javaDemo .jm-stage {border:1px solid var(--rule);padding:16px}
-.jm-picture {min-width:0;display:grid;align-items:center}
-.jm-stage [hidden] {display:none}
-.jm-code {
+.jm-picture {
+  grid-area:picture;
+  display:grid;
+  align-items:center;
   min-width:0;
-  font:13px/1.7 "JetBrains Mono",Consolas,"Microsoft YaHei",monospace;
+  min-height:260px;
+}
+.jm-picture:has(.jm-sort[hidden]):has(.jm-data[hidden]) {min-height:0}
+.jm-picture .jsc-formula {min-height:1.5em}
+.jm-picture .jsc-matrix .jsc-product {line-height:1.48}
+.jm-picture .jsc-matrix .jsc-mrow {margin-block:2px}
+.jm-stage [hidden] {display:none}
+.jm-controls {
+  grid-area:controls;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:var(--secondary);
+  font:13px/1.4 "DM Sans","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.jm-toggle {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  background:var(--teal);
+  color:var(--bg);
+}
+.jm-toggle svg {width:18px;height:18px;fill:currentColor;stroke:none}
+.jm-toggle:active {background:var(--ink)}
+.jm-seek {
+  flex:1;
+  min-width:0;
+  margin:0;
+  padding:0;
+  border:0;
+  cursor:pointer;
+  appearance:none;
+  height:40px;
+  background:transparent;
+  touch-action:pan-y;
+  --track:linear-gradient(to right,var(--primary) var(--played),var(--rule) var(--played));
+}
+.jm-seek::-webkit-slider-runnable-track {background:var(--track);height:5px;border-radius:5px}
+.jm-seek::-moz-range-track {background:var(--track);height:5px;border-radius:5px}
+.jm-seek::-webkit-slider-thumb {
+  appearance:none;
+  width:16px;
+  height:16px;
+  margin-top:-5.5px;
+  border-radius:50%;
+  background:var(--teal);
+  border:2px solid var(--bg);
+  box-shadow:0 0 0 1px var(--teal);
+}
+.jm-seek::-moz-range-thumb {
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:var(--teal);
+  border:2px solid var(--bg);
+  box-shadow:0 0 0 1px var(--teal);
+}
+.jm-controls :focus-visible {outline:2px solid var(--teal);outline-offset:2px}
+.jm-code {
+  grid-area:code;
+  position:relative;
+  min-width:0;
+  max-height:clamp(390px,60dvh,480px);
+  font:13px/1.55 "JetBrains Mono",Consolas,"Microsoft YaHei",monospace;
   font-variant-ligatures:none;
   color:#364566;
-  overflow:hidden;
+  overflow:auto;
+  scrollbar-width:thin;
   overflow-wrap:anywhere;
   white-space:pre-wrap;
+  tab-size:4;
 }
 .jm-code div {
-  padding:2px 6px 2px calc(8px + var(--indent) * .95em);
-  border-radius:5px;
-  transition:background-color .13s;
+  display:flex;
+  min-height:1lh;
+  padding-inline:5px;
+  border-radius:4px;
 }
+.jm-code .jm-indent {
+  --indent:2.2ch;
+  flex:none;
+  max-width:42%;
+  overflow:hidden;
+  white-space:pre;
+  letter-spacing:calc(var(--indent) / 4 - 1ch);
+  background:repeating-linear-gradient(to right,var(--rule) 0 1px, transparent 1px var(--indent));
+}
+.jm-code .jm-indent + span {min-width:0}
 .jm-code .keyword {color:#ad3a81;font-weight:bold}
 .jm-code .literal {color:#13805a}
 .jm-code .number,.jm-code .field {color:#155ebb}
@@ -105,17 +188,31 @@
   to {transform:none;opacity:1}
 }
 @container(min-width:558px) {
-  .jm-stage {grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:14px}
+  .jm-stage {
+    grid-template-areas:"picture code" "controls controls";
+    grid-template-columns:minmax(0,.77fr) minmax(0,1.23fr);
+    gap:14px;
+  }
   .jm-bars {height:clamp(200px,34cqi,238px)}
   .jm-stats {font-size:13px}
-  .jm-code {font-size:clamp(12px,2.09cqi,14px)}
+  .jm-code {font-size:clamp(12px,2cqi,13px)}
+  .jm-code .jm-indent {--indent:1.5ch}
 }
 @container(max-width:365px) {
-  .jm-code {font-size:12px;line-height:1.55}
+  .jm-code {font-size:12px}
   .jm-stage {padding-inline:0;gap:10px}
-  .jm-code div {padding-inline:calc(4px + var(--indent) * .5em) 2px}
+  .jm-code div {padding-inline:2px}
+  .jm-controls {gap:8px}
   .jm-sort {padding-inline:0}
   .jm-stats {font-size:13px}
+}
+@media(max-width:767px) {
+  .jm-controls {
+    gap:9px;
+    zoom:max(1,calc(1 / var(--page-scale,1)));
+  }
+  .jm-toggle {width:40px;height:40px}
+  .jm-seek {height:44px}
 }
 html.dark .jm-code {color:#ccd7ed}
 html.dark .jm-code .keyword {color:#ff9eca}
@@ -125,6 +222,8 @@ html.dark .jm-code :is(.number,.field) {color:#8ac4ff}
 html.dark .jm-code .jm-active {background:#56451d}
 html.dark .jm-code .jm-exchange {background:#602844}
 html.dark .jm-stats,html.dark .jm-stats b {color:#d1dcf3}
+.jm-still .jm-stick,.jm-still .jm-stick span {transition:none}
+.jm-still .jm-stick::before {animation:none}
 @media(prefers-reduced-motion:reduce) {
   .jm-stage *, .jm-stage *::before {animation:none;transition:none}
   .jm-stick.jm-lift {transform:none}

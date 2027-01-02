@@ -297,7 +297,7 @@ if(chapters){
  document.body.classList.add('chapterCourse');
  for(const name of ['java-motion','java-scene','java-lab']){
   const css=document.createElement('link');
-  css.rel='stylesheet';css.href='./study/'+name+'.css?v=20270101-2';document.head.append(css);
+  css.rel='stylesheet';css.href='./study/'+name+'.css?v=20270102-practice';document.head.append(css);
  }
 }
 let page=landing?'home':'practice',session,id,q,autoTimer,toastTimer,pause=false,filter,results=[],revealed=false;
@@ -478,24 +478,55 @@ function theme(){
  document.querySelector('meta[name=theme-color]').content=state.dark?'#14242a':'#ffffff';
  $('tools').innerHTML=tool('dark',state.dark?'Sun':'Moon',state.dark?'浅色模式':'深色模式','moon')+tool('settings','Settings','练习设置');
 }
-let lab=null,labKey=null,labLoad,javaRuntime;
-const javaAsset=path=>requestScript('./'+path+'.js?v=20270101-2');
+let lab=null,labKey=null,labLoad,javaRuntime,javaVisuals;
+let returnExercise=null;
+const javaAsset=path=>requestScript('./'+path+'.js?v=20270102-practice');
 function loadJavaRuntime(){
  if(!javaRuntime){
   javaRuntime=Promise.all([
    javaAsset('java-runtime/codemirror'),
-   javaAsset('study/java-runner'),
-   javaAsset('study/java-trace'),
-   javaAsset('study/java-scene')
+   javaAsset('study/java-runner')
   ]).catch(error=>{javaRuntime=null;throw error});
  }
  return javaRuntime;
 }
+function loadJavaVisuals(){
+ if(!javaVisuals){
+  javaVisuals=Promise.all([
+   loadJavaRuntime(),loadJavaMotion(),javaAsset('study/java-trace'),javaAsset('study/java-scene')
+  ]).catch(error=>{javaVisuals=null;throw error});
+ }
+ return javaVisuals;
+}
 function openLab(name='list'){
  clearTimeout(autoTimer);
+ if(page==='code'&&labKey==='list'&&name!=='list'){
+  const url=new URL(location.href);
+  url.searchParams.set('lab',name);
+  history.pushState({fromLabList:true},'',url);
+ }else if(page==='code'&&name==='list'&&labKey!=='list'){
+  returnExercise=labKey;
+  if(history.state?.fromLabList){
+   history.back();
+   return;
+  }
+ }
  sheet.close();page='code';labKey=name;
  render();window.scrollTo(0,0);
 }
+if(chapters)window.addEventListener('popstate',()=>{
+ const selected=new URLSearchParams(location.search).get('lab');
+ if(!selected){
+  if(page==='code')go(session.pos);
+  return;
+ }
+ clearTimeout(autoTimer);
+ if(page==='code'&&selected==='list')returnExercise=labKey;
+ sheet.close();
+ page='code';
+ labKey=selected;
+ render();
+});
 async function renderLab(){
  const selected=labKey;
  app.innerHTML='<p class="empty" role="status">正在打开代码练习…</p>';
@@ -503,12 +534,16 @@ async function renderLab(){
   if(!labLoad){
    labLoad=Promise.all([
     loadJavaRuntime().then(()=>Promise.all([javaAsset('study/java-editor'),javaAsset('study/java-coach')])),
-    javaAsset('study/java-guides'),javaAsset('study/java-lab'),loadJavaMotion()
+    javaAsset('study/java-guides'),javaAsset('study/java-lab')
    ]);
   }
   await labLoad;
   if(page!=='code'||selected!==labKey)return;
-  lab=window.javaLab.mount({app,bank,chapters,state,selected,save,openLab,javaTokens,javaCode,icon,esc,toast,maxDraft,modal});
+  lab=window.javaLab.mount({app,bank,chapters,state,selected,save,openLab,javaTokens,javaCode,icon,esc,toast,maxDraft,modal,loadJavaVisuals});
+  if(selected==='list'&&returnExercise!=null){
+   app.querySelector(`[data-act="lab:${Number(returnExercise)}"]`)?.scrollIntoView({block:'nearest'});
+   returnExercise=null;
+  }
  }catch(error){
   labLoad=null;
   console.error(error);
@@ -525,6 +560,7 @@ function render(){
   if(current!==url.searchParams.get('lab'))history.replaceState(null,'',url);
  }
  document.body.dataset.page=page;
+ if(chapters)syncZoomProfile();
  if(page!=='practice')disposeFilm();
  const active=['taking','result'].includes(page)?'exam':page;
  theme();$('tabs').innerHTML=Object.entries(tabs).map(([k,[ic,n]])=>btn(k,icon(ic)+n+(k==='errors'?'<span class="wide" style="margin-left:-7px">本</span>':''),active===k?'active':'',active===k?'aria-current="page"':'')).join('');
@@ -768,12 +804,13 @@ function showStudy(){
  app.querySelectorAll('.stem').forEach(node=>markStudyWords(node,words,true));
  const explanation=app.querySelector('.analysis');
  if(!explanation)return;
+ if(chapters&&!window.javaMotion)loadJavaMotion().then(showStudy).catch(()=>{});
  if(chapters&&window.javaMotion?.has(q)){
   if(!activeFilm){
    const host=document.createElement('div');
    host.className='javaDemo';
    explanation.after(host);
-   const player=window.javaMotion.mount(host,q,javaTokens,loadJavaRuntime);
+   const player=window.javaMotion.mount(host,q,javaTokens,loadJavaVisuals);
    activeFilm={id,host,destroy:()=>player.destroy()};
   }else if(!activeFilm.host.isConnected)explanation.after(activeFilm.host);
  }
@@ -804,10 +841,7 @@ function loadJavaMotion(){
  return motionLoad;
 }
 function loadStudy(){
- if(chapters){
-  loadJavaMotion().then(showStudy).catch(()=>{});
-  return;
- }
+ if(chapters)return;
  const scenes={network:['net-film'],os:['ram-film','cpu-film'],marx:['marx-film']};
  if(!Object.hasOwn(scenes,course))return;
  const get=name=>requestScript('./study/'+name+'.js?v=20261231.2');
@@ -963,45 +997,56 @@ function modeMenu(){
  if(!byType)choices.push(menu('bank','ListFilter','按题型练习'));
  modal('练习模式',choices.join(''));
 }
-const zoomKey='quiz-island:zoom:v1';
-const minZoom=80,maxZoom=130,zoomStep=5;
-const defaultZoom=landing?80:100;
-let pageZoom=defaultZoom;
+const maxZoom=130,zoomStep=5;
+const siteZoom={key:'quiz-island:zoom:v1',min:80,initial:landing?80:100};
+const labZoom={key:'quiz-island:java:mobile-zoom:v1',min:60,initial:80};
+const phone=matchMedia('(max-width:767px), (pointer:coarse) and (max-height:560px) and (max-width:980px)');
+let profile=siteZoom,pageZoom=profile.initial;
+function syncZoomProfile(){
+ const next=phone.matches&&page==='code'?labZoom:siteZoom;
+ if(next===profile)return;
+ profile=next;
+ loadZoom();
+}
 function applyZoom(value){
- if(!Number.isInteger(value)||value<minZoom||value>maxZoom||value%zoomStep!==0)value=defaultZoom;
+ if(!Number.isInteger(value)||value<profile.min||value>maxZoom||value%zoomStep!==0)value=profile.initial;
  pageZoom=value;
  document.body.style.setProperty('--page-scale',value/100);
  if(!$('pageZoom'))return;
+ $('pageZoom').min=profile.min;
  $('pageZoom').value=value;
+ $('zoomLabel').textContent=profile===labZoom?'代码练习缩放（DPI）':'页面缩放（DPI）';
  $('zoomValue').value=value+'%';
- $('zoomOut').disabled=value===minZoom;
+ $('zoomOut').disabled=value===profile.min;
  $('zoomIn').disabled=value===maxZoom;
- $('zoomReset').disabled=value===defaultZoom;
+ $('zoomReset').textContent='恢复 '+profile.initial+'%';
+ $('zoomReset').disabled=value===profile.initial;
 }
 function loadZoom(){
- try{applyZoom(Number(localStorage.getItem(zoomKey)))}catch{applyZoom(pageZoom)}
+ try{applyZoom(Number(localStorage.getItem(profile.key)))}catch{applyZoom(profile.initial)}
 }
 function setZoom(value){
  applyZoom(value);
  try{
-  if(pageZoom===defaultZoom)localStorage.removeItem(zoomKey);
-  else localStorage.setItem(zoomKey,String(pageZoom));
+  if(pageZoom===profile.initial)localStorage.removeItem(profile.key);
+  else localStorage.setItem(profile.key,String(pageZoom));
  }catch{warnStorage('此浏览器无法保存缩放比例。')}
 }
+if(chapters)phone.addEventListener('change',syncZoomProfile);
 window.addEventListener('pageshow',event=>{if(event.persisted)loadZoom()});
-window.addEventListener('storage',event=>{if(event.key===zoomKey)applyZoom(Number(event.newValue))});
+window.addEventListener('storage',event=>{if(event.key===profile.key)applyZoom(Number(event.newValue))});
 sheet.addEventListener('input',event=>{
  if(event.target.id==='pageZoom')setZoom(event.target.valueAsNumber);
 });
 function settings(){
  const scale=`<div class="zoomControl">
   <div class="row">
-   <label for="pageZoom">页面缩放（DPI）</label><output id="zoomValue" for="pageZoom"></output>
-   ${gap}${btn('zoomReset',`恢复 ${defaultZoom}%`,'','id="zoomReset"')}
+   <label id="zoomLabel" for="pageZoom"></label><output id="zoomValue" for="pageZoom"></output>
+   ${gap}${btn('zoomReset','','','id="zoomReset"')}
   </div>
   <div class="row">
    ${btn('zoomOut','−','step','id="zoomOut" aria-label="缩小页面"')}
-   <input type="range" id="pageZoom" min="${minZoom}" max="${maxZoom}" step="${zoomStep}">
+   <input type="range" id="pageZoom" min="${profile.min}" max="${maxZoom}" step="${zoomStep}">
    ${btn('zoomIn','＋','step','id="zoomIn" aria-label="放大页面"')}
   </div>
  </div>`;
@@ -1255,6 +1300,13 @@ function validateBackup(file){
    check(work.step==null||Number.isInteger(work.step)&&work.step>=0);
    check(work.guided==null||typeof work.guided==='boolean');
    check(work.passed==null||typeof work.passed==='boolean');
+   check(work.completed==null||typeof work.completed==='boolean');
+   check(work.stdin==null||typeof work.stdin==='string'&&work.stdin.length<=maxDraft);
+   if(work.previous!=null){
+    check(typeof work.previous.text==='string'&&work.previous.text.length<=maxDraft);
+    check(typeof work.previous.passed==='boolean');
+    check(typeof work.previous.stdin==='string'&&work.previous.stdin.length<=maxDraft);
+   }
   }
  }
  for(const k of ['dark','large','auto'])check(typeof s[k]==='boolean');
@@ -1436,7 +1488,7 @@ function action(cmd){
  case 'settings':settings();break;
  case 'zoomOut':setZoom(pageZoom-zoomStep);break;
  case 'zoomIn':setZoom(pageZoom+zoomStep);break;
-  case 'zoomReset':setZoom(defaultZoom);break;
+ case 'zoomReset':setZoom(profile.initial);break;
  case 'close':sheet.close();break;
  case 'source':showSource();break;
  case 'home':location.assign('?');break;
@@ -1459,6 +1511,7 @@ app.addEventListener('input',e=>{
  if(e.target.id==='written'){
   if(q.p===5){
    const work=state.lab[id]??={};
+   if(work.passed)work.completed=true;
    work.text=e.target.value;
    work.passed=false;
    syncEditor(e.target);

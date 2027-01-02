@@ -160,7 +160,7 @@ mark.limit{--marker:#ffedbd;--word:#924805;--stroke:#f1be55;white-space:nowrap}
 @container(max-width:380px){.film-controls{gap:5px}}
 @container(max-width:300px){.film-time{display:none}}
 </style>
-<link rel="stylesheet" href="./island.css?v=20270102-memory">
+<link rel="stylesheet" href="./island.css?v=20270102-choices">
 <header class="wrap top row">
   <a class="logo" href="?" aria-label="刷题岛，返回选课页" title="返回选课页"><img src="figures/island-mark.webp" alt="" width="46" height="44">刷题岛</a>
   <nav id="tabs" class="tabs" aria-label="刷题导航"></nav>
@@ -437,6 +437,7 @@ function swapBlank(){
 }
 function memoryMode(){return state.mode==='memory'}
 function customScope(){return state.mode==='custom'||memoryMode()&&state.memorySource==='custom'}
+const objective=i=>!bank[i].selfCheck;
 function newMemory(ids,variants){
  const round={...create(shuffle([...ids])),hits:{},turns:0,drawn:1,slots:[]};
  if(variants)round.variants={...variants};
@@ -474,21 +475,65 @@ function nextMemory(){
  if(due==null)session.drawn++;
  delete session.answers[id];
  delete session.drafts[id];
+ delete session.choiceOrders?.[id];
  go(next);
+}
+// Older mixed sets may already contain progress for objective questions.
+// Remove self-rated items without losing the scheduled turns for those questions.
+function objectiveRound(round){
+ const ids=round.ids.filter(objective);
+ if(ids.length===round.ids.length||!ids.length)return round;
+ const current=round.ids[round.pos];
+ const hits=pickEntries(ids,round.hits)||{};
+ const slots=round.slots.map(i=>i!=null&&objective(i)?i:null);
+ let drawn=round.ids.slice(0,round.drawn).filter(objective).length;
+ let pos=ids.indexOf(current);
+ if(pos<0){
+  const due=slots.findIndex(i=>i!=null);
+  if(due>=0)pos=ids.indexOf(slots.splice(due,1)[0]);
+  else if(drawn<ids.length)pos=drawn++;
+  else return round;
+ }
+ const answers=pickEntries(ids,round.answers)||{};
+ const drafts=pickEntries(ids,round.drafts)||{};
+ const removed=round.ids.filter(i=>!objective(i));
+ for(const i of removed){
+  if(round.drafts[i]&&state.sessions.custom.drafts[i]==null)state.sessions.custom.drafts[i]=round.drafts[i];
+ }
+ const turns=round.turns-removed.reduce((sum,i)=>sum+(round.hits[i]||0),0);
+ return {...round,ids,hits,slots,drawn,pos,answers,drafts,turns};
 }
 function activate(reset=false){
  const scope=chapters&&state.chapter?'@'+state.chapter:'';
+ const groupIds=memoryMode()&&customScope()?state.sessions.custom.ids.filter(objective):null;
+ // Older Java sessions may have opened memory practice on self-rated questions.
+ if(chapters&&memoryMode()){
+  if(groupIds?.length===0)state.mode='custom';
+  else if(!groupIds&&state.paper>=4){
+   const old=state.sessions[state.paper+'memory'+scope];
+   if(old){
+    const {ids,pos,seconds,answers,drafts}=old;
+    state.sessions[state.paper+'random'+scope]??={ids,pos,seconds,answers:{...answers},drafts:{...drafts}};
+   }
+   state.mode='random';
+  }
+ }
  const group=memoryMode()&&customScope();
  const cloze=memoryMode()&&state.memorySource==='cloze';
  const k=customScope()?(group?'customMemory':'custom'):state.paper+state.mode+(cloze?'Cloze':scope);
  if(group&&!reset&&state.sessions[k]){
-  const current=state.sessions.custom,prior=state.sessions[k];
-  reset=current.ids.length!==prior.ids.length||current.ids.some(i=>!prior.ids.includes(i)||current.variants?.[i]!==prior.variants?.[i]);
+  const current=state.sessions.custom;
+  const prior=state.sessions[k];
+  reset=groupIds.length!==prior.ids.filter(objective).length||groupIds.some(i=>!prior.ids.includes(i)||current.variants?.[i]!==prior.variants?.[i]);
+  if(!reset){
+   const filtered=objectiveRound(prior);
+   if(filtered.ids.length===groupIds.length)state.sessions[k]=filtered;
+   else reset=true;
+  }
  }
  if(!state.sessions[k]||reset){
   if(group){
-   const source=state.sessions.custom;
-   state.sessions[k]=newMemory(source.ids,source.variants);
+   state.sessions[k]=newMemory(groupIds,pickEntries(groupIds,state.sessions.custom.variants));
   }else if(cloze){
    const source=state.sessions[state.paper+'cloze']||newClozeRound(state.paper);
    state.sessions[k]=newMemory(source.ids,source.variants);
@@ -685,6 +730,51 @@ function verdict(i){
  const value=session.answers[i],variant=session.variants?.[i];
  if(value==null)return '';
  return (variant==null?correct(i,value):acceptsBlank(i,variant,value))?'right':'wrong';
+}
+let choiceLoad,displayedChoices;
+function loadBlankChoices(){
+ if(choiceLoad)return;
+ choiceLoad=requestScript('./study/blank-choices.js?v=20270102-1').then(()=>{
+  if(!window.blankChoices)throw Error('选项加载失败');
+  if(page==='practice'&&state.blankChoice&&isFillIn(q))draw();
+ }).catch(()=>{
+  choiceLoad=null;
+  if(!state.blankChoice)return;
+  state.blankChoice=false;
+  save();
+  if(page==='practice'&&isFillIn(q)){
+   draw();
+   toast('选项加载失败，可先手填或重新切换');
+  }
+ });
+}
+function isFillIn(item){
+ return byType&&!item.selfCheck&&!item.o.length;
+}
+function blankPicker(){
+ const button=(key,name,active)=>btn('blankMode:'+key,name,active?'chosen':'',`aria-pressed="${active}"`);
+ return `<div class="blankPicker" role="group" aria-label="填空作答方式">
+  ${button('write','手动填写',!state.blankChoice)}${button('choose','选择作答',!!state.blankChoice)}
+ </div>`;
+}
+function blankOptions(show){
+ const wrong=window.blankChoices[course][id];
+ const pool=[q.a,...wrong];
+ // Store the order separately. Answers always use the original blank text,
+ // so grading, retries, wrong answers and backups share the same format.
+ session.choiceOrders??={};
+ if(!session.choiceOrders[id]){
+  session.choiceOrders[id]=shuffle([0,1,2,3]).join('');
+  save();
+ }
+ const order=session.choiceOrders[id];
+ const choices=[...order].map(index=>pool[index]);
+ const correctLetter=letters[order.indexOf('0')];
+ const answer=session.answers[id];
+ const selected=verdict(id)==='right'?correctLetter:letters[choices.indexOf(answer)];
+ displayedChoices=choices;
+ const prior=answer!=null&&!selected?`<p class="priorAnswer">你的填写：${esc(answer)}</p>`:'';
+ return options({o:choices,a:correctLetter},selected,show)+prior;
 }
 function voyage(current,count){
  const percent=100*current/count;
@@ -917,7 +1007,7 @@ function writtenInput(draft,reading,show){
   if(!draft?.trim())return '';
   return `<details class="myDraft" open><summary>${label}</summary>${code?javaCode(draft):`<pre class="writtenText">${esc(draft)}</pre>`}</details>`;
  }
- const hint=code?(memoryMode()?'凭记忆写下代码，再对照答案自评':'写下代码，点「代码练习」继续编辑和运行'):'写下你的回答，或先口述要点';
+ const hint=code?'写下代码，点「代码练习」继续编辑和运行':'写下你的回答，或先口述要点';
  const input=`<textarea id="written" ${code?'class="codeInput" wrap="off"':''} rows="${code?10:5}" maxlength="${maxDraft}" aria-label="${label}" placeholder="${hint}" autocapitalize="off" autocorrect="off" spellcheck="false">
 ${esc(draft||'')}</textarea>`;
  if(!code)return input;
@@ -937,7 +1027,7 @@ function writtenAnalysis(answered){
  </div>`:'';
  const review=state.mode==='read'||answered?'':`<div class="selfReview">
   <small>对照后自评，需复习的题会进入错题本。</small>
-  <div>${btn('assess:review','需复习','btn')}${btn('assess:mastered',memoryMode()?'本次答对':'已掌握','btn primary')}</div>
+  <div>${btn('assess:review','需复习','btn')}${btn('assess:mastered','已掌握','btn primary')}</div>
  </div>`;
  return `<section class="analysis reference" aria-live="polite">
   <div class="row"><h3 class="positive">${icon('BookOpen')}${code?'参考代码':'参考答案'}</h3>${gap}${note}</div>
@@ -951,20 +1041,29 @@ function memoryActions(show,answered){
  const delay=memoryDelay();
  let info=delay===1?'下一题再练':`${delay} 题内再练`;
  if(score===memoryGoal)info='本题已掌握';
- if(show&&!answered)info=q.selfCheck?'请先自评':'本次未计分';
+ if(show&&!answered)info='本次未计分';
  return `<div class="memoryScore" aria-label="本题已答对 ${score} 次，共需 ${memoryGoal} 次">
   <span aria-hidden="true">${marks}</span>本题 ${score} / ${memoryGoal}</div>`+
   (show?`<span class="memoryHint" role="status">${info}</span>`:'');
 }
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
+ const fillIn=isFillIn(q)&&!reading;
+ displayedChoices=null;
  const memory=memoryMode()?memoryProgress():null;
  if(activeFilm&&(!answered||reading||activeFilm.id!==id))disposeFilm();
  const selected=answers[id],star=!!state.star[id],last=memory?memory.complete:pos===ids.length-1;
  const multi=multiple(q),value=selected??drafts[id]??'';
  let body;
- if(q.selfCheck)body=writtenInput(q.p===5&&!memory?state.lab[id]?.text:drafts[id],reading,show);
+ if(q.selfCheck)body=writtenInput(q.p===5?state.lab[id]?.text:drafts[id],reading,show);
  else if(q.o.length)body=options(q,value,show);
+ else if(fillIn&&state.blankChoice){
+  if(window.blankChoices)body=blankOptions(show);
+  else{
+   loadBlankChoices();
+   body='<p class="muted" role="status">正在加载选项…</p>';
+  }
+ }
  else body=`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;
  const nextLabel=last?'查看总结':memory&&!answered?'跳过':('下一题'+icon('ChevronRight'));
  const forward=multi&&value&&!show?btn('submitMulti','提交答案','btn primary'):btn('next',nextLabel,'btn primary');
@@ -975,9 +1074,9 @@ function draw(){
  app.innerHTML=`${typeTabs()}${session.record?btn('detail:'+session.record,icon('ArrowLeft','tiny')+'返回本场考试','return'):''}<div class="meta row">${memory?'':tag}<span class="index">${position}</span>${gap}${btn('star',icon('Star')+(star?'已收藏':'收藏'),star?'saved':'',`aria-pressed="${star}"`)}${divider}${btn('card',icon('LayoutGrid')+(memory?'进度':'答题卡'))}</div>
  ${memory?voyage(memory.correct,ids.length*memoryGoal):voyage(pos+1,ids.length)}
  ${memory&&tag?`<div class="memoryType">${tag}</div>`:''}
- ${chapters?`<div class="blankSource">${questionLabel(q)}${q.p===5&&!memory?btn('lab:'+id,icon('Play','tiny')+'代码练习','openLab'):''}</div>`:''}
+ ${chapters?`<div class="blankSource">${questionLabel(q)}${q.p===5?btn('lab:'+id,icon('Play','tiny')+'代码练习','openLab'):''}</div>`:''}
  ${q.accept?`<div class="blankSource">${papers[q.p]} · 单选改编 · 第 ${q.n} 题</div>`:''}
- ${stem(q)}${figures(id)}${multi&&!show?'<p class="multiHint">可选多项，全部选对才得分</p>':''}<div class="answers${q.accept?' clozeForm':multi?' multiple':''}">${body}</div>
+ ${stem(q)}${figures(id)}${fillIn?blankPicker():''}${multi&&!show?'<p class="multiHint">可选多项，全部选对才得分</p>':''}<div class="answers${q.accept?' clozeForm':multi?' multiple':''}">${body}</div>
  ${q.accept&&state.mode==='cloze'?`<div class="blankTools">${!answered?btn('swapBlank',icon('RefreshCw')+'换个问法'):''}${gap}${btn('newRound',icon('Shuffle')+'换一轮')}</div>`:''}
  ${show?analysis(answered):''}
  <div class="actionbar">${actions}${forward}</div>`;
@@ -997,6 +1096,11 @@ function analysis(answered){
  return `<section class="analysis" aria-live="polite"><div class="row">${label}<b>正确答案：${esc(answer)}</b></div>${answered&&multiple(q)&&!right?`<p>你的选择：${esc(session.answers[id])}</p>`:''}${details}</section>`;
 }
 function choose(letter){
+ if(displayedChoices){
+  const value=displayedChoices[letters.indexOf(letter)];
+  if(value!==undefined)submit(value);
+  return;
+ }
  if(!multiple(q))return submit(letter);
  if(state.mode==='read'||revealed||session.answers[id]!=null)return;
  const next=toggleLetter(session.drafts[id],letter);
@@ -1069,10 +1173,16 @@ function chapterMenu(){
  modal('选择章节',rows.join(''));
 }
 function modeMenu(){
- const keys=byType?['random','memory','read']:['seq','random','memory','cloze','read'];
+ const keys=byType?['random']:['seq','random'];
+ if(!q.selfCheck)keys.push('memory');
+ if(!byType)keys.push('cloze');
+ keys.push('read');
  if(state.sessions.custom)keys.push('custom');
  const choices=keys.map(k=>{
   const [symbol,name,desc]=modes[k];
+  if(k==='memory'&&customScope()&&session.ids.some(i=>!objective(i))){
+   return menu('modeSet:memory',symbol,name,'仅练本组客观题，累计答对 3 次即掌握');
+  }
   if(k==='custom')return menu('modeSet:'+k,symbol,state.sessions.custom.title,`${state.sessions.custom.ids.length} 题`,state.mode===k);
   return menu('modeSet:'+k,symbol,name,desc,state.mode===k);
  });
@@ -1227,12 +1337,12 @@ function list(){
 function custom(ids,title,pos=0){
  if(!ids.length)return;
  const last=state.sessions.custom;
- const variants=page==='errors'&&!filter.old?pickVariants(ids,state.wrongVariants):undefined;
+ const variants=page==='errors'&&!filter.old?pickEntries(ids,state.wrongVariants):undefined;
  if(!last||last.title!==title||last.ids.join()!==ids.join()||JSON.stringify(last.variants)!==JSON.stringify(variants))state.sessions.custom={...create(ids,title),variants};
  state.sessions.custom.pos=pos;state.mode='custom';activate();
 }
-function pickVariants(ids,variants){
- const entries=ids.filter(i=>variants?.[i]!=null).map(i=>[i,variants[i]]);
+function pickEntries(ids,values){
+ const entries=ids.filter(i=>values?.[i]!=null).map(i=>[i,values[i]]);
  return entries.length?Object.fromEntries(entries):undefined;
 }
 let exam,record,reviewTab='bad';
@@ -1412,6 +1522,7 @@ function validateBackup(file){
   }
  }
  for(const k of ['dark','large','auto'])check(typeof s[k]==='boolean');
+ check(s.blankChoice==null||typeof s.blankChoice==='boolean');
  function checkVariants(variants,ids){
   if(variants===undefined)return;
   check(variants&&Object.getPrototypeOf(variants)===Object.prototype);
@@ -1466,6 +1577,13 @@ function validateBackup(file){
    check(item.ids.length===valid.length&&item.ids.every(i=>valid.includes(i)));
   }
   checkVariants(item.variants,item.ids);
+  if(item.choiceOrders!=null){
+   check(Object.getPrototypeOf(item.choiceOrders)===Object.prototype);
+   for(const [i,order] of Object.entries(item.choiceOrders)){
+    check(String(+i)===i&&item.ids.includes(+i)&&isFillIn(bank[i]));
+    check(typeof order==='string'&&[...order].sort().join('')==='0123');
+   }
+  }
   if(k.endsWith('cloze')||k.endsWith('memoryCloze')){
    const allowed=clozeIds(+k[0]);
    check(item.ids.length===allowed.length&&item.ids.every(i=>allowed.includes(i)&&item.variants?.[i]!=null));
@@ -1548,15 +1666,20 @@ function action(cmd){
  case 'stars':case 'bank':case 'errors':visit(a);break;
  case 'scope':filter.old=v==='old';collection();break;
  case 'start':case 'run':{
+  if(chapters&&a==='start'&&bank[results[+v]]?.p===5){openLab(String(results[+v]));break}
+  if(chapters&&a==='run'&&results.length&&results.every(i=>bank[i].p===5)){openLab();break}
   const ids=byType&&a==='run'?shuffle([...results]):results;
   custom(ids,page==='stars'?'收藏练习':page==='bank'?'专项练习':filter.old?'原卷重练':'错题重练',+v||0);
   break;
  }
  case 'retryWrong':{
   const ids=session.ids.filter(i=>verdict(i)==='wrong');
-  state.sessions.custom={...create(ids,'错题重练'),variants:pickVariants(ids,session.variants)};
+  state.sessions.custom={...create(ids,'错题重练'),variants:pickEntries(ids,session.variants)};
   state.mode='custom';activate();break;
  }
+ case 'blankMode':
+  state.blankChoice=v==='choose';
+  save();draw();break;
  case 'swapBlank':
   if(session.drafts[id]?.trim())modal('换个问法？','<p>当前未提交的内容会清空。</p>',btn('close','取消','btn')+btn('swapConfirm','换个问法','btn primary'));
   else swapBlank();
@@ -1580,11 +1703,13 @@ function action(cmd){
   activate();
   break;
  case 'type':
+  if(chapters&&+v===5){openLab();break}
   if(customScope()){
    if(memoryMode())delete state.memorySource;
    else state.mode='random';
    if(chapters)state.chapter=0;
   }
+  if(chapters&&+v===4&&memoryMode())state.mode='random';
   state.paper=+v;
   activate();
   break;
@@ -1610,6 +1735,7 @@ function action(cmd){
   break;
  case 'retry':
   delete session.answers[id];
+  delete session.choiceOrders?.[id];
   if(!q.selfCheck)delete session.drafts[id];
   go(session.pos);
   break;
@@ -1659,7 +1785,7 @@ document.addEventListener('change',e=>{
 app.addEventListener('submit',e=>{e.preventDefault();submit(blankValue())});
 app.addEventListener('input',e=>{
  if(e.target.id==='written'){
-  if(q.p===5&&!memoryMode()){
+  if(q.p===5){
    const work=state.lab[id]??={};
    if(work.passed)work.completed=true;
    work.text=e.target.value;
@@ -1687,7 +1813,10 @@ document.addEventListener('keydown',e=>{
  if(sheet.open||page!=='practice'||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea')||e.repeat)return;
  if(e.key==='ArrowRight')action('next');else if(e.key==='ArrowLeft')action('prev');
  else if(e.key==='Enter'&&!e.target.closest('button,a')&&multiple(q)&&session.drafts[id])action('submitMulti');
- else if(/^[abcde1-5]$/i.test(e.key)){let letter=letters[Number(e.key)-1]||e.key.toUpperCase();if(q.o[letters.indexOf(letter)])choose(letter)}
+ else if(/^[abcde1-5]$/i.test(e.key)){
+  const letter=letters[Number(e.key)-1]||e.key.toUpperCase();
+  if((displayedChoices||q.o)[letters.indexOf(letter)])choose(letter);
+ }
 });
 loadStudy();
 loadZoom();
@@ -1695,7 +1824,12 @@ if(landing){
  showCourses();
 }else{
  const resume=state.resume;
- const initialLab=chapters&&new URLSearchParams(location.search).get('lab');
+ let initialLab=chapters&&new URLSearchParams(location.search).get('lab');
+ if(chapters&&state.paper===5&&!customScope()){
+  if(!initialLab&&resume==null)initialLab='list';
+  state.paper=1;
+  if(memoryMode())state.mode='random';
+ }
  updateOsProgress(state);
  activate();
  if(initialLab){state.resume=resume;openLab(initialLab)}

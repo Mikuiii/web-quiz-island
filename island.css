@@ -537,6 +537,22 @@ body.landing {
 .btn,.blank,input[type=search],select {border-radius:13px}
 .actionbar .btn {min-height:48px;gap:9px}
 .actionbar .reveal {font-weight:500}
+.memoryType {margin-bottom:10px}
+.memoryScore,.memoryHint {text-align:center;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--teal)}
+.memoryScore span {display:flex;justify-content:center;gap:4px;margin-bottom:5px}
+.memoryScore i {height:5px;width:20px;border-radius:4px;background:var(--rule)}
+.memoryScore .filled {background:var(--primary)}
+.memoryHint {color:var(--secondary);font-weight:500}
+.memoryReport {padding:6px 0}
+.memoryReport .stats {margin:18px 0 24px;justify-content:center;gap:16px;flex-wrap:wrap}
+.memoryRow {display:grid;grid-template-columns:5em 1fr 4em;align-items:center;gap:10px;margin:12px 0;font-variant-numeric:tabular-nums}
+.memoryRow b {text-align:right}
+.memoryRow progress {width:100%;accent-color:var(--primary);min-width:0;height:12px}
+.memoryReport p {margin:20px 0 4px;font-size:14px;color:var(--secondary);line-height:1.75}
+@container(max-width:400px){
+  .memoryScore,.memoryHint,.memoryReport .stats {font-size:13px}
+  .memoryReport .stats {gap:8px}
+}
 .btn.primary {
   background:linear-gradient(180deg,#049889,#008274);
   border:1px solid #008274;

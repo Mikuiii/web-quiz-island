@@ -160,7 +160,7 @@ mark.limit{--marker:#ffedbd;--word:#924805;--stroke:#f1be55;white-space:nowrap}
 @container(max-width:380px){.film-controls{gap:5px}}
 @container(max-width:300px){.film-time{display:none}}
 </style>
-<link rel="stylesheet" href="./island.css?v=java1">
+<link rel="stylesheet" href="./island.css?v=20270102-memory">
 <header class="wrap top row">
   <a class="logo" href="?" aria-label="刷题岛，返回选课页" title="返回选课页"><img src="figures/island-mark.webp" alt="" width="46" height="44">刷题岛</a>
   <nav id="tabs" class="tabs" aria-label="刷题导航"></nav>
@@ -241,6 +241,8 @@ const tool=(act,name,label,cls='')=>btn(act,icon(name),'icon tip '+cls,`aria-lab
 const gap='<span class="spacer"></span>', divider='<i class="sep"></i>',down=icon('ChevronDown','tiny');
 const tabs={practice:['PencilLine','练习'],exam:['ClipboardCheck','考试'],bank:['LibraryBig','题库'],errors:['NotebookPen','错题'],stars:['Star','收藏']};
 const modes={seq:['ListOrdered','顺序练习','按原卷题号作答'],random:['Shuffle','随机练习','随机排列题目'],cloze:['PencilLine','随机填空','单选题变填空，每轮换问法'],read:['BookOpen','背题模式','直接查看答案和解析'],custom:['ListChecks','专项练习']};
+const memoryGoal=3, memoryWindow=10;
+modes.memory=['RefreshCw','肌肉记忆','每题在 10 题内再练，累计答对 3 次即掌握'];
 icons.Cpu='<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>';
 const choiceTypes=['全部题型','选择题','填空题','判断题'];
 const courses={
@@ -379,7 +381,7 @@ function updateOsProgress(progress){
  }
  // Continue each random or study round in place, without changing custom sets or exam papers.
  for(const [name,round] of Object.entries(progress.sessions)){
-  if(name==='custom')continue;
+  if(name==='custom'||name==='customMemory')continue;
   const added=paperIds(Number(name[0])).filter(i=>i>=oldSize);
   round.ids.push(...shuffle(added));
  }
@@ -433,13 +435,69 @@ function swapBlank(){
  session.variants[id]=chooseBlank(id,session.variants[id]);
  delete session.drafts[id];go(session.pos);
 }
+function memoryMode(){return state.mode==='memory'}
+function customScope(){return state.mode==='custom'||memoryMode()&&state.memorySource==='custom'}
+function newMemory(ids,variants){
+ const round={...create(shuffle([...ids])),hits:{},turns:0,drawn:1,slots:[]};
+ if(variants)round.variants={...variants};
+ return round;
+}
+function memoryProgress(){
+ const counts=Array(memoryGoal+1).fill(0);
+ for(const i of session.ids)counts[session.hits[i]||0]++;
+ const correct=counts.reduce((sum,n,hits)=>sum+n*hits,0);
+ const mastered=counts[memoryGoal];
+ return {counts,correct,mastered,complete:mastered===session.ids.length};
+}
+function memoryDelay(){
+ const {slots,ids,drawn,hits}=session;
+ if(drawn===ids.length)return slots.filter(i=>i!=null).length+1;
+ // Leave earlier reservations intact. A shift after each question always
+ // opens the final slot, so no question waits more than ten turns.
+ let delay=verdict(id)!=='right'?4:hits[id]===1?6:memoryWindow;
+ while(delay<memoryWindow&&slots[delay-1]!=null)delay++;
+ return delay;
+}
+function nextMemory(){
+ const {ids,hits,slots}=session;
+ const score=hits[id]||0;
+ if(session.drawn===ids.length){
+  // Once all questions have appeared, alternate the remaining ones.
+  session.slots=slots.filter(i=>i!=null);
+  if(score<memoryGoal)session.slots.push(id);
+  if(!session.slots.length)return report(false);
+ }else if(score<memoryGoal){
+  slots[memoryDelay()-1]=id;
+ }
+ const due=session.slots.shift();
+ const next=due==null?session.drawn:ids.indexOf(due);
+ if(due==null)session.drawn++;
+ delete session.answers[id];
+ delete session.drafts[id];
+ go(next);
+}
 function activate(reset=false){
  const scope=chapters&&state.chapter?'@'+state.chapter:'';
- const k=state.mode==='custom'?'custom':state.paper+state.mode+scope;
+ const group=memoryMode()&&customScope();
+ const cloze=memoryMode()&&state.memorySource==='cloze';
+ const k=customScope()?(group?'customMemory':'custom'):state.paper+state.mode+(cloze?'Cloze':scope);
+ if(group&&!reset&&state.sessions[k]){
+  const current=state.sessions.custom,prior=state.sessions[k];
+  reset=current.ids.length!==prior.ids.length||current.ids.some(i=>!prior.ids.includes(i)||current.variants?.[i]!==prior.variants?.[i]);
+ }
  if(!state.sessions[k]||reset){
-  const ids=practiceIds(state.paper,state.chapter);
-  if(state.mode==='cloze')state.sessions[k]=newClozeRound(state.paper,state.sessions[k]);
-  else state.sessions[k]=create(byType||state.mode==='random'?shuffle(ids):ids);
+  if(group){
+   const source=state.sessions.custom;
+   state.sessions[k]=newMemory(source.ids,source.variants);
+  }else if(cloze){
+   const source=state.sessions[state.paper+'cloze']||newClozeRound(state.paper);
+   state.sessions[k]=newMemory(source.ids,source.variants);
+  }else if(state.mode==='cloze'){
+   state.sessions[k]=newClozeRound(state.paper,state.sessions[k]);
+  }else{
+   const ids=practiceIds(state.paper,state.chapter);
+   state.sessions[k]=memoryMode()?newMemory(ids):create(byType||state.mode==='random'?shuffle(ids):ids);
+  }
  }
  session=state.sessions[k];pause=false;go(session.pos);
 }
@@ -448,7 +506,7 @@ function go(pos){
  clearTimeout(autoTimer);sheet.close();revealed=false;
  page='practice';state.resume=null;session.pos=pos;
  id=session.ids[pos];q=currentQuestion(id);save();render();window.scrollTo(0,0);
- if(previous!==null&&previous!==pos)moveToQuestion(previous,pos,session.ids.length);
+ if(!memoryMode()&&previous!==null&&previous!==pos)moveToQuestion(previous,pos,session.ids.length);
 }
 function moveToQuestion(previous,pos,count){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -468,6 +526,7 @@ function format(s){return [s>=3600?Math.floor(s/3600):null,Math.floor(s/60)%60,s
 setInterval(()=>{
  if(document.hidden||stale)return;
  const running=page==='taking'?exam:page==='practice'&&!pause&&!sheet.open?session:null;
+ if(running&&running===session&&memoryMode()&&memoryProgress().complete)return;
  if(running){running.seconds++;$('clock').textContent=format(running.seconds);if(running.seconds%10===0)save()}
 },1000);
 window.addEventListener('pagehide',save);
@@ -570,10 +629,10 @@ function render(){
  if(page==='taking')return examQuestion();
  if(page==='result')return resultPage();
  if(page!=='practice')return collection();
- const m=modes[state.mode],paper=state.mode==='custom'?papers[q.p]:papers[state.paper];
+ const m=modes[state.mode],paper=customScope()?papers[q.p]:papers[state.paper];
  let picker=byType?'':btn('paper',paper+down,'paper');
  if(chapters){
-  const chapter=state.mode==='custom'?q.chapter:state.chapter;
+  const chapter=customScope()?q.chapter:state.chapter;
   picker=btn('chapters',(chapter?'第 '+chapter+' 章':'全部章节')+down,'paper');
  }
  $('hero').innerHTML=`<div class="row heading"><h1>${config.name}</h1>${picker}</div><div class="row mode">${btn('mode',icon(m[0])+(session.title||m[1])+down)}${divider}${btn('timer',icon(pause?'Play':'Clock3')+`<span id="clock">${format(session.seconds)}</span>`,'timer',`aria-label="${pause?'继续计时':'暂停计时'}"`)}</div>`;
@@ -627,17 +686,17 @@ function verdict(i){
  if(value==null)return '';
  return (variant==null?correct(i,value):acceptsBlank(i,variant,value))?'right':'wrong';
 }
-function voyage(pos,count){
- const percent=100*(pos+1)/count;
+function voyage(current,count){
+ const percent=100*current/count;
  return `<div class="track" aria-hidden="true" style="--position:${percent}%">
    <i></i><span class="boatMarker"></span>
  </div>`;
 }
 function typeTabs(){
  if(!byType)return '';
- const chapter=state.mode==='custom'?0:state.chapter;
+ const chapter=customScope()?0:state.chapter;
  const choices=types.slice(1).map((name,j)=>{
-  const p=j+1,selected=state.mode!=='custom'&&state.paper===p;
+  const p=j+1,selected=!customScope()&&state.paper===p;
   const count=practiceIds(p,chapter).length;
   if(!count)return '';
   const label=`${name}<small>${count}</small>`;
@@ -858,7 +917,7 @@ function writtenInput(draft,reading,show){
   if(!draft?.trim())return '';
   return `<details class="myDraft" open><summary>${label}</summary>${code?javaCode(draft):`<pre class="writtenText">${esc(draft)}</pre>`}</details>`;
  }
- const hint=code?'写下代码，点「代码练习」继续编辑和运行':'写下你的回答，或先口述要点';
+ const hint=code?(memoryMode()?'凭记忆写下代码，再对照答案自评':'写下代码，点「代码练习」继续编辑和运行'):'写下你的回答，或先口述要点';
  const input=`<textarea id="written" ${code?'class="codeInput" wrap="off"':''} rows="${code?10:5}" maxlength="${maxDraft}" aria-label="${label}" placeholder="${hint}" autocapitalize="off" autocorrect="off" spellcheck="false">
 ${esc(draft||'')}</textarea>`;
  if(!code)return input;
@@ -878,7 +937,7 @@ function writtenAnalysis(answered){
  </div>`:'';
  const review=state.mode==='read'||answered?'':`<div class="selfReview">
   <small>对照后自评，需复习的题会进入错题本。</small>
-  <div>${btn('assess:review','需复习','btn')}${btn('assess:mastered','已掌握','btn primary')}</div>
+  <div>${btn('assess:review','需复习','btn')}${btn('assess:mastered',memoryMode()?'本次答对':'已掌握','btn primary')}</div>
  </div>`;
  return `<section class="analysis reference" aria-live="polite">
   <div class="row"><h3 class="positive">${icon('BookOpen')}${code?'参考代码':'参考答案'}</h3>${gap}${note}</div>
@@ -886,26 +945,42 @@ function writtenAnalysis(answered){
   <p>${esc(q.e)}</p>${review}
  </section>`;
 }
+function memoryActions(show,answered){
+ const score=session.hits[id]||0;
+ const marks=Array.from({length:memoryGoal},(_,i)=>`<i class="${i<score?'filled':''}"></i>`).join('');
+ const delay=memoryDelay();
+ let info=delay===1?'下一题再练':`${delay} 题内再练`;
+ if(score===memoryGoal)info='本题已掌握';
+ if(show&&!answered)info=q.selfCheck?'请先自评':'本次未计分';
+ return `<div class="memoryScore" aria-label="本题已答对 ${score} 次，共需 ${memoryGoal} 次">
+  <span aria-hidden="true">${marks}</span>本题 ${score} / ${memoryGoal}</div>`+
+  (show?`<span class="memoryHint" role="status">${info}</span>`:'');
+}
 function draw(){
  const {pos,ids,answers,drafts}=session,answered=answers[id]!=null,reading=state.mode==='read',show=reading||answered||revealed;
+ const memory=memoryMode()?memoryProgress():null;
  if(activeFilm&&(!answered||reading||activeFilm.id!==id))disposeFilm();
- const selected=answers[id],star=!!state.star[id],last=pos===ids.length-1;
+ const selected=answers[id],star=!!state.star[id],last=memory?memory.complete:pos===ids.length-1;
  const multi=multiple(q),value=selected??drafts[id]??'';
  let body;
- if(q.selfCheck)body=writtenInput(q.p===5?state.lab[id]?.text:drafts[id],reading,show);
+ if(q.selfCheck)body=writtenInput(q.p===5&&!memory?state.lab[id]?.text:drafts[id],reading,show);
  else if(q.o.length)body=options(q,value,show);
  else body=`<form id="fill" class="answers">${blankInputs(q,value,show)}${show?'':'<button class="btn primary" type="submit">提交答案</button>'}</form>`;
- const forward=multi&&value&&!show?btn('submitMulti','提交答案','btn primary'):btn('next',last?'查看总结':('下一题'+icon('ChevronRight')),'btn primary');
+ const nextLabel=last?'查看总结':memory&&!answered?'跳过':('下一题'+icon('ChevronRight'));
+ const forward=multi&&value&&!show?btn('submitMulti','提交答案','btn primary'):btn('next',nextLabel,'btn primary');
  const center=reading?btn('mode',icon('BookOpen')+'背题模式','btn reveal'):show?btn('retry',icon('RotateCcw')+'重新作答','btn reveal'):btn('reveal',icon('Eye')+(q.selfCheck?'对照答案':'查看答案'),'btn reveal');
- const tag=byType&&state.mode!=='custom'&&!(course==='os'&&multi)?'':`<span class="tag">${kind(q)}</span>`;
- app.innerHTML=`${typeTabs()}${session.record?btn('detail:'+session.record,icon('ArrowLeft','tiny')+'返回本场考试','return'):''}<div class="meta row">${tag}<span class="index"><b>${pos+1}</b> / ${ids.length}</span>${gap}${btn('star',icon('Star')+(star?'已收藏':'收藏'),star?'saved':'',`aria-pressed="${star}"`)}${divider}${btn('card',icon('LayoutGrid')+'答题卡')}</div>
- ${voyage(pos,ids.length)}
- ${chapters?`<div class="blankSource">${questionLabel(q)}${q.p===5?btn('lab:'+id,icon('Play','tiny')+'代码练习','openLab'):''}</div>`:''}
+ const tag=byType&&!customScope()&&!(course==='os'&&multi)?'':`<span class="tag">${kind(q)}</span>`;
+ const position=memory?`已掌握 <b>${memory.mastered}</b> / ${ids.length}`:`<b>${pos+1}</b> / ${ids.length}`;
+ const actions=memory?memoryActions(show,answered)+(show?'':center):btn('prev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')+center;
+ app.innerHTML=`${typeTabs()}${session.record?btn('detail:'+session.record,icon('ArrowLeft','tiny')+'返回本场考试','return'):''}<div class="meta row">${memory?'':tag}<span class="index">${position}</span>${gap}${btn('star',icon('Star')+(star?'已收藏':'收藏'),star?'saved':'',`aria-pressed="${star}"`)}${divider}${btn('card',icon('LayoutGrid')+(memory?'进度':'答题卡'))}</div>
+ ${memory?voyage(memory.correct,ids.length*memoryGoal):voyage(pos+1,ids.length)}
+ ${memory&&tag?`<div class="memoryType">${tag}</div>`:''}
+ ${chapters?`<div class="blankSource">${questionLabel(q)}${q.p===5&&!memory?btn('lab:'+id,icon('Play','tiny')+'代码练习','openLab'):''}</div>`:''}
  ${q.accept?`<div class="blankSource">${papers[q.p]} · 单选改编 · 第 ${q.n} 题</div>`:''}
  ${stem(q)}${figures(id)}${multi&&!show?'<p class="multiHint">可选多项，全部选对才得分</p>':''}<div class="answers${q.accept?' clozeForm':multi?' multiple':''}">${body}</div>
  ${q.accept&&state.mode==='cloze'?`<div class="blankTools">${!answered?btn('swapBlank',icon('RefreshCw')+'换个问法'):''}${gap}${btn('newRound',icon('Shuffle')+'换一轮')}</div>`:''}
  ${show?analysis(answered):''}
- <div class="actionbar">${btn('prev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')}${center}${forward}</div>`;
+ <div class="actionbar">${actions}${forward}</div>`;
  const editor=app.querySelector('.codeInput');
  if(editor)syncEditor(editor);
  showStudy();
@@ -938,12 +1013,20 @@ function submit(value){
  session.answers[id]=q.stringLiteral?value:value.trim();
  if(!q.selfCheck)delete session.drafts[id];
  const ok=verdict(id)==='right';
+ if(memoryMode()){
+  session.turns++;
+  if(ok)session.hits[id]=(session.hits[id]||0)+1;
+ }
  if(ok)delete state.wrong[id];else state.wrong[id]=true;
  if(!ok&&q.accept)(state.wrongVariants??={})[id]=session.variants[id];
  else if(state.wrongVariants)delete state.wrongVariants[id];
  save();draw();showFeedback();
  countAnswers(1);
- if(ok&&state.auto&&session.pos<session.ids.length-1)autoTimer=setTimeout(()=>go(session.pos+1),900);
+ if(ok&&state.auto){
+  if(memoryMode()){
+   if(!memoryProgress().complete)autoTimer=setTimeout(nextMemory,900);
+  }else if(session.pos<session.ids.length-1)autoTimer=setTimeout(()=>go(session.pos+1),900);
+ }
 }
 function showFeedback(){
  app.querySelector('.analysis')?.classList.add('justAnswered');
@@ -974,26 +1057,27 @@ function modal(title,body,foot=''){
 }
 const menu=(act,ic,title,desc='',active=false)=>btn(act,icon(ic)+`<span>${title}${desc?`<small>${desc}</small>`:''}</span>`+gap+(active?icon('Check','positive'):icon('ChevronRight','tiny')),'menuItem');
 function paperMenu(){
- const available=state.mode==='cloze'?clozeIds:paperIds;
- modal('切换试卷',[1,2,0].map(p=>menu('paperSet:'+p,'FileText',papers[p],`${available(p).length} 题`,state.mode!=='custom'&&state.paper===p)).join(''));
+ const available=state.mode==='cloze'||memoryMode()&&state.memorySource==='cloze'?clozeIds:paperIds;
+ modal('切换试卷',[1,2,0].map(p=>menu('paperSet:'+p,'FileText',papers[p],`${available(p).length} 题`,!customScope()&&state.paper===p)).join(''));
 }
 function chapterMenu(){
  const rows=Object.entries({0:'全部章节',...chapters}).map(([key,name])=>{
   const chapter=Number(key);
   const count=practiceIds(0,chapter).length;
-  return menu('chapter:'+chapter,'BookOpen',chapter?`第 ${chapter} 章　${name}`:name,count+' 题',state.mode!=='custom'&&state.chapter===chapter);
+  return menu('chapter:'+chapter,'BookOpen',chapter?`第 ${chapter} 章　${name}`:name,count+' 题',!customScope()&&state.chapter===chapter);
  });
  modal('选择章节',rows.join(''));
 }
 function modeMenu(){
- const keys=byType?['random','read']:['seq','random','cloze','read'];
+ const keys=byType?['random','memory','read']:['seq','random','memory','cloze','read'];
  if(state.sessions.custom)keys.push('custom');
  const choices=keys.map(k=>{
   const [symbol,name,desc]=modes[k];
   if(k==='custom')return menu('modeSet:'+k,symbol,state.sessions.custom.title,`${state.sessions.custom.ids.length} 题`,state.mode===k);
   return menu('modeSet:'+k,symbol,name,desc,state.mode===k);
  });
- if(byType&&state.mode!=='custom')choices.push(menu('reset','Shuffle','重新随机排列',`${papers[state.paper]}，共 ${session.ids.length} 题`));
+ if(memoryMode())choices.push(menu('reset','ListRestart','重新开始肌肉记忆',`本组共 ${session.ids.length} 题`));
+ else if(byType&&state.mode!=='custom')choices.push(menu('reset','Shuffle','重新随机排列',`${papers[state.paper]}，共 ${session.ids.length} 题`));
  if(!byType)choices.push(menu('bank','ListFilter','按题型练习'));
  modal('练习模式',choices.join(''));
 }
@@ -1080,7 +1164,25 @@ function showSource(){
   modal('题库与答案来源','<p><b>测试一 · 140 题</b><br>采用原卷标准答案与解析。</p><p><b>测试二 · 120 题</b><br>依据得分记录还原答案并补充解析，非官方标准答案。</p>');
  }
 }
+function memoryReport(){
+ const {counts,mastered,correct,complete}=memoryProgress();
+ const total=session.ids.length;
+ const stages=['还没答对','答对 1 次','答对 2 次','已掌握'];
+ const bars=counts.map((count,n)=>`<div class="memoryRow">
+  <span>${stages[n]}</span><progress value="${count}" max="${total}" aria-label="${stages[n]}"></progress><b>${count} 题</b>
+ </div>`).join('');
+ const summary=`<div class="memoryReport">
+  <div class="big">${mastered} / ${total}</div>
+  <div class="center sub">已掌握 · 用时 ${format(session.seconds)}</div>
+  <div class="stats"><span>作答 ${session.turns} 次</span><span class="positive">答对 ${correct} 次</span><span class="negative">答错 ${session.turns-correct} 次</span></div>
+  ${bars}
+  <p>${complete?'全部题目都已累计答对 3 次。':'每题累计答对 3 次即可掌握。答错保留已答对的次数，未掌握的题会在接下来的 10 题内再次出现。'}</p>
+ </div>`;
+ const foot=complete?btn('mode','切换模式','btn')+btn('reset','再练一轮','btn primary'):btn('close','继续练习','btn primary');
+ modal(complete?'本轮已完成':'肌肉记忆进度',summary,foot);
+}
 function report(isCard){
+ if(memoryMode())return memoryReport();
  const {ids,pos,seconds}=session,total=ids.length,good=ids.filter(i=>verdict(i)==='right').length,bad=ids.filter(i=>verdict(i)==='wrong').length,done=good+bad,reading=state.mode==='read';
  const status=reading?`当前第 ${pos+1} 题，共 ${total} 题`:`<span class="positive">答对 ${good}</span><span class="negative">答错 ${bad}</span><span>未答 ${total-done}</span>`;
  const numbers=ids.map((i,j)=>btn('jump:'+j,j+1,`${verdict(i)} ${pos===j?'here':''} ${state.star[i]?'marked':''}`,`aria-label="第 ${j+1} 题"`)).join('');
@@ -1209,7 +1311,7 @@ function examQuestion(){
  const body=x.o.length?options(x,selected):blankInputs(x,selected||'');
  const info=chapters?`第 ${x.chapter} 章 · ${x.t} ${x.n}`:byType?`题库第 ${x.n} 题`:`${papers[x.p]} · 第 ${x.n} 题 · ${points(i)/10} 分`;
  app.innerHTML=`<div class="meta row"><span class="tag">${kind(x)}</span><span class="index"><b>${pos+1}</b> / ${ids.length}</span>${gap}${btn('examCard',icon('LayoutGrid')+'答题卡')}${divider}${btn('handIn',icon('ClipboardCheck')+'交卷','positive')}</div>
- ${voyage(pos,ids.length)}
+ ${voyage(pos+1,ids.length)}
  <div class="row examInfo">${info}${gap}<span id="answeredCount">已答 ${Object.keys(answers).length} 题</span></div>
  ${stem(x)}${figures(i)}${multiple(x)?'<p class="multiHint">可选多项，选择后自动保存</p>':''}<div class="answers${multiple(x)?' multiple':''}">${body}</div>
  <div class="actionbar">${btn('examPrev',icon('ChevronLeft')+'上一题','btn',pos?'':'disabled')}${btn('examCard',icon('LayoutGrid')+'答题卡','btn reveal')}${btn('examNext',pos===ids.length-1?'交卷':'下一题'+icon('ChevronRight'),'btn primary')}</div>`;
@@ -1288,7 +1390,7 @@ function validateBackup(file){
  const s=file.state,validId=n=>Number.isInteger(n)&&n>=0&&n<bank.length;
  check(file.version==='island-1'&&(file.course??'web')===course&&Array.isArray(s.history));
  updateOsProgress(s);
- if(byType)check(Number.isInteger(s.paper)&&s.paper>0&&s.paper<types.length&&['random','read','custom'].includes(s.mode));
+ if(byType)check(Number.isInteger(s.paper)&&s.paper>0&&s.paper<types.length&&['random','memory','read','custom'].includes(s.mode));
  else check([0,1,2].includes(s.paper)&&Object.hasOwn(modes,s.mode));
  if(chapters){
   check(s.chapter===0||(Number.isInteger(s.chapter)&&Object.hasOwn(chapters,s.chapter)));
@@ -1334,20 +1436,47 @@ function validateBackup(file){
  }
  checkMap(s.star,all,true);checkMap(s.wrong,all,true);
  checkVariants(s.wrongVariants,all);
- const sessionKey=byType?/^(custom|[1-9](random|read)(?:@[1-9]\d*)?)$/:/^(custom|[012](seq|random|read|cloze))$/;
+ function checkMemory(item){
+  const {ids,hits,slots,turns,drawn,pos}=item;
+  check(Number.isSafeInteger(turns)&&turns>=0&&Number.isInteger(drawn)&&drawn>pos&&drawn<=ids.length);
+  check(hits&&Object.getPrototypeOf(hits)===Object.prototype);
+  const seen=new Set(ids.slice(0,drawn));
+  let correct=0;
+  for(const [key,value] of Object.entries(hits)){
+   check(String(+key)===key&&seen.has(+key)&&Number.isInteger(value)&&value>0&&value<=memoryGoal);
+   correct+=value;
+  }
+  check(correct<=turns);
+  const current=ids[pos];
+  check(Object.keys(item.answers).every(k=>+k===current)&&Object.keys(item.drafts).every(k=>+k===current));
+  check(hits[current]!==memoryGoal||item.answers[current]!=null);
+  check(Array.isArray(slots)&&slots.length<memoryWindow);
+  seen.delete(current);
+  for(const i of slots)if(i!=null)check(hits[i]!==memoryGoal&&seen.delete(i));
+  check([...seen].every(i=>hits[i]===memoryGoal));
+ }
+ const sessionKey=byType?/^(custom|customMemory|[1-9](random|memory|read)(?:@[1-9]\d*)?)$/:/^(custom|customMemory|[012](seq|random|read|cloze|memory|memoryCloze))$/;
  for(const [k,item] of Object.entries(s.sessions)){
   check(sessionKey.test(k)&&Array.isArray(item.ids)&&item.ids.every(validId)&&new Set(item.ids).size===item.ids.length);
-  if(byType&&k!=='custom'){
+  const group=k==='custom'||k==='customMemory';
+  if(byType&&!group){
    const type=+k[0],chapter=Number(k.split('@')[1]||0);
    check(type<types.length&&(!chapter||chapters&&Object.hasOwn(chapters,chapter)));
    const valid=practiceIds(type,chapter);
    check(item.ids.length===valid.length&&item.ids.every(i=>valid.includes(i)));
   }
   checkVariants(item.variants,item.ids);
-  if(k.endsWith('cloze')){
+  if(k.endsWith('cloze')||k.endsWith('memoryCloze')){
    const allowed=clozeIds(+k[0]);
    check(item.ids.length===allowed.length&&item.ids.every(i=>allowed.includes(i)&&item.variants?.[i]!=null));
-  }else if(k!=='custom')check(!item.variants);
+  }else if(!group)check(!item.variants);
+  if(/memory/i.test(k)){
+   if(!byType&&k.endsWith('memory')){
+    const allowed=paperIds(+k[0]);
+    check(item.ids.length===allowed.length&&item.ids.every(i=>allowed.includes(i)));
+   }
+   checkMemory(item);
+  }
   check(!item.title||/^[\u4e00-\u9fff]{1,8}$/.test(item.title));check(item.record==null||Number.isSafeInteger(item.record));
   checkSession(item,item.ids,item.variants);checkMap(item.drafts,item.ids,false,item.variants);
   if(chapters)for(const [i,v] of Object.entries(item.answers)){
@@ -1355,6 +1484,7 @@ function validateBackup(file){
   }
  }
  check(s.mode!=='custom'||s.sessions.custom);
+ check(s.memorySource==null||s.memorySource==='custom'&&s.sessions.custom||s.memorySource==='cloze'&&!byType);
  function checkExam(r){
   check(examOptions.includes(r.p));
   const ids=examIds(r);
@@ -1440,8 +1570,9 @@ function action(cmd){
  case 'figure':showFigure(v);break;
  case 'chapters':chapterMenu();break;
  case 'chapter':
-  if(state.mode==='custom'){
-   state.mode='random';
+  if(customScope()){
+   if(memoryMode())delete state.memorySource;
+   else state.mode='random';
    state.paper=q.p;
   }
   state.chapter=+v;
@@ -1449,8 +1580,9 @@ function action(cmd){
   activate();
   break;
  case 'type':
-  if(state.mode==='custom'){
-   state.mode='random';
+  if(customScope()){
+   if(memoryMode())delete state.memorySource;
+   else state.mode='random';
    if(chapters)state.chapter=0;
   }
   state.paper=+v;
@@ -1462,8 +1594,12 @@ function action(cmd){
   draw();
   app.querySelector('.meta .saved')?.classList.add('justSaved');
   break;
- case 'next':if(session.pos===session.ids.length-1)report(false);else go(session.pos+1);break;
- case 'prev':if(session.pos>0)go(session.pos-1);break;
+ case 'next':
+  if(memoryMode())nextMemory();
+  else if(session.pos===session.ids.length-1)report(false);
+  else go(session.pos+1);
+  break;
+ case 'prev':if(!memoryMode()&&session.pos>0)go(session.pos-1);break;
  case 'jump':go(+v);break;
  case 'unanswered':{
   const n=session.ids.length;for(let k=1;k<=n;k++){let j=(session.pos+k)%n;if(!verdict(session.ids[j])){go(j);break}}break;
@@ -1478,9 +1614,18 @@ function action(cmd){
   go(session.pos);
   break;
  case 'paper':paperMenu();break;
- case 'paperSet':state.paper=+v;if(state.mode==='custom')state.mode='seq';activate();break;
+ case 'paperSet':
+  state.paper=+v;
+  if(state.mode==='custom')state.mode='seq';
+  else if(customScope())delete state.memorySource;
+  activate();break;
  case 'mode':modeMenu();break;
- case 'modeSet':state.mode=v;activate();break;
+ case 'modeSet':
+  if(v==='memory'&&!memoryMode()){
+   if(state.mode==='custom'||state.mode==='cloze')state.memorySource=state.mode;
+   else delete state.memorySource;
+  }
+  state.mode=v;activate();break;
  case 'timer':pause=!pause;render();break;
  case 'card':report(true);break;
  case 'summary':report(false);break;
@@ -1492,7 +1637,12 @@ function action(cmd){
  case 'close':sheet.close();break;
  case 'source':showSource();break;
  case 'home':location.assign('?');break;
- case 'reset':modal('重新开始本轮练习？','<p>本轮的作答记录与计时将清零，收藏、错题本和其他练习的进度会保留。</p>',btn('close','取消','btn')+btn('confirm','重新开始','btn primary'));break;
+ case 'reset':{
+  const title=memoryMode()?'重新开始肌肉记忆？':'重新开始本轮练习？';
+  const message=memoryMode()?`本组 ${session.ids.length} 道题会重新排列，每题从 0 次答对开始累计。`:'本轮的作答记录与计时将清零，收藏、错题本和其他练习的进度会保留。';
+  modal(title,`<p>${message}</p>`,btn('close','取消','btn')+btn('confirm','重新开始','btn primary'));
+  break;
+ }
  case 'confirm':if(state.mode==='custom'){state.sessions.custom={...create(session.ids,session.title),variants:session.variants,record:session.record};activate()}else activate(true);break;
  }
 }
@@ -1509,7 +1659,7 @@ document.addEventListener('change',e=>{
 app.addEventListener('submit',e=>{e.preventDefault();submit(blankValue())});
 app.addEventListener('input',e=>{
  if(e.target.id==='written'){
-  if(q.p===5){
+  if(q.p===5&&!memoryMode()){
    const work=state.lab[id]??={};
    if(work.passed)work.completed=true;
    work.text=e.target.value;
